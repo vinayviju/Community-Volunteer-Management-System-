@@ -1,0 +1,37 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Volunteer recommendations{% endblock %}
+{% block page_title %}Volunteer recommendations{% endblock %}
+{% block sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block content %}
+<div class="page-heading-row">
+    <div><span class="eyebrow">SMART VOLUNTEER MATCHING</span><h2 class="h3 fw-bold mt-2">{{ event.title }}</h2><p class="text-secondary">Score = (S × 0.40) + (E × 0.25) + (A × 0.20) + (V × 0.15), with each factor scored from 0 to 100.</p></div>
+    <a class="btn btn-light border" href="{{ url_for('organizer_event_invitations', event_id=event.id) }}">View invitations and backups</a>
+</div>
+<div class="match-method-note"><i class="bi bi-info-circle me-2"></i>V is the volunteer's present-attendance rate from records entered by an organizer or administrator; it is 0 when no verified attendance history exists. Candidates without matching availability or with an overlapping assignment are excluded from automatic selection and backup promotion.</div>
+{% if not has_requirements %}<div class="alert alert-warning mt-3">No required skills are set; skill match contributes a neutral full score.</div>{% endif %}
+<div class="alert alert-primary mt-3 mb-0">The system automatically invites the highest-ranked eligible volunteers up to the required headcount. Remaining eligible volunteers are retained as ranked backups; organizer selection or approval is not required.</div>
+<div class="recommendation-list mt-4">
+{% for item in recommendations %}
+    <article class="recommendation-card">
+        <div class="recommendation-person"><span class="person-avatar">{{ item.user.name[:1]|upper }}</span><div><h3>{{ item.user.name }}</h3><p>{{ item.profile.experience if item.profile and item.profile.experience else 'Experience not provided' }}</p></div></div>
+        <div class="recommendation-score"><strong>{{ item.score }}%</strong><small>Weighted score</small></div>
+        <div class="recommendation-data">
+            <span><b>Skills</b>{{ item.profile.skills if item.profile and item.profile.skills else 'Not provided' }}</span>
+            <span><b>S · Skills</b>{{ item.components.skill }}% score</span>
+            <span><b>E · Experience</b>{{ item.components.experience }}% score</span>
+            <span><b>Availability</b>{{ item.profile.availability if item.profile and item.profile.availability else 'Not provided' }}</span>
+            <span><b>A · Availability</b>{{ item.components.availability }}% score</span>
+            <span><b>V · Verified evidence</b>{{ item.components.verified_evidence }}% score</span>
+            <span><b>Skill match</b>{{ item.match.percentage }}%{% if item.match.matched %} · {{ item.match.matched|join(', ') }}{% endif %}</span>
+            <span><b>Automatic rank</b>{% if item.rank %}#{{ item.rank }}{% else %}Not eligible{% endif %}</span>
+            <span><b>Invitation status</b>{{ item.invitation_status }}</span>
+        </div>
+        <div class="score-track"><span style="width:{{ item.score }}%"></span></div>
+        <p class="recommendation-reason"><i class="bi bi-lightbulb me-1"></i>{{ item.reason }}</p>
+    </article>
+{% else %}
+    <div class="empty-state"><span><i class="bi bi-people"></i></span><b>No active volunteer profiles</b><small>Active volunteer accounts will appear here.</small></div>
+{% endfor %}
+</div>
+{% endblock %}

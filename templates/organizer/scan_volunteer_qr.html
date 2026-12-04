@@ -1,0 +1,35 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Scan Volunteer QR · {{ event.title }}{% endblock %}
+{% block page_title %}Scan Volunteer QR{% endblock %}
+{% block sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block content %}
+<section class="card p-3 p-md-4 qr-scanner"
+         data-qr-scanner
+         data-mode="volunteer"
+         data-post-url="{{ url_for('organizer_scan_volunteer_qr', event_id=event.id) }}"
+         data-csrf="{{ csrf_token() }}">
+    <span class="eyebrow">EVENT ATTENDANCE</span>
+    <h2 class="h4 fw-bold mt-2">Scan volunteer QR</h2>
+    <p class="text-secondary">Event: <strong>{{ event.title }}</strong>. Scan the volunteer's time-limited personal QR code. The server verifies the token and confirmed assignment before recording attendance.</p>
+    <div class="qr-scanner-controls">
+        <label class="form-label" for="camera-select">Camera</label>
+        <select id="camera-select" class="form-select" data-camera-select aria-label="Select camera">
+            <option value="">Rear camera (default)</option>
+        </select>
+        <button type="button" class="btn btn-primary" data-camera-start>
+            <i class="bi bi-camera-video me-1"></i>Start camera
+        </button>
+    </div>
+    <div class="qr-video-frame mt-3"><video data-camera-video autoplay muted playsinline aria-label="Volunteer QR scanner camera"></video></div>
+    <p class="small text-secondary mt-2 mb-0">Camera access requires HTTPS (or localhost during development). If denied, allow camera access in your browser and retry.</p>
+    <div class="my-3" role="status" aria-live="polite" data-scan-message>Opening the camera…</div>
+    <div class="mt-2">
+        <label class="form-label fw-semibold" for="volunteer-qr-upload">Or choose a QR image</label>
+        <input class="form-control" id="volunteer-qr-upload" type="file" accept="image/*" capture="environment" data-qr-upload>
+    </div>
+    <a class="btn btn-outline-secondary align-self-start mt-3" href="{{ url_for('organizer_event_attendance', event_id=event.id) }}">Attendance Management</a>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+<script src="{{ url_for('static', filename='js/qr-scanner.js') }}" defer></script>
+{% endblock %}

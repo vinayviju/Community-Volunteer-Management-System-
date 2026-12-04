@@ -1,0 +1,115 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Organizer Dashboard{% endblock %}
+{% block page_title %}Organizer Dashboard{% endblock %}
+
+{% block sidebar %}
+{% include 'sidebar_organizer.html' %}
+{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_organizer.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+<div class="col-xl-3 col-md-6"><div class="stat-card bg-primary"><div class="stat-value">{{ stats.total_events }}</div><div class="stat-label">Total events</div></div></div>
+<div class="col-xl-3 col-md-6"><div class="stat-card bg-info"><div class="stat-value">{{ stats.upcoming_events }}</div><div class="stat-label">Upcoming events</div></div></div>
+<div class="col-xl-3 col-md-6"><div class="stat-card bg-success"><div class="stat-value">{{ stats.total_volunteers }}</div><div class="stat-label">Volunteers applied</div></div></div>
+<div class="col-xl-3 col-md-6"><div class="stat-card bg-warning"><div class="stat-value">{{ stats.total_applications }}</div><div class="stat-label">Applications received</div></div></div>
+</div><div class="row g-3 mb-4">
+<div class="col-xl-3 col-md-6"><div class="stat-card bg-primary"><div class="stat-value">{{ stats.active_events }}</div><div class="stat-label">Active events</div></div></div>
+<div class="col-xl-3 col-md-6"><div class="stat-card bg-success"><div class="stat-value">{{ stats.assigned_volunteers }}</div><div class="stat-label">Confirmed volunteers</div></div></div>
+<div class="col-xl-3 col-md-6"><div class="stat-card bg-warning"><div class="stat-value">{{ stats.pending_applications }}</div><div class="stat-label">Pending applications</div></div></div>
+<div class="col-xl-3 col-md-6"><div class="stat-card bg-info"><div class="stat-value">{{ stats.approved_applications }}</div><div class="stat-label">Accepted applications</div></div></div>
+</div>
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div><h5 class="fw-bold mb-0">Recent events</h5><a class="small" href="{{ url_for('organizer_events') }}">Manage all events</a></div>
+                <a href="{{ url_for('organizer_create_event') }}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-circle me-1"></i>Create event
+                </a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Event Title</th>
+                            <th>Date</th>
+                            <th>Status</th>
+                            <th>Applications</th>
+                            <th>Required volunteers</th>
+                            <th>Invitations sent</th>
+                            <th>Delivery failures</th>
+                            <th>Pending responses</th>
+                            <th>Confirmed volunteers</th>
+                            <th>Remaining vacancies</th>
+                            <th>Backup queue</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for event in my_events %}
+                        {% set recruitment = invitation_metrics.get(event.id, {}) %}
+                        <tr>
+                            <td><a href="{{ url_for('organizer_event_invitations', event_id=event.id) }}">{{ event.title }}</a></td>
+                            <td>{{ event.date.strftime('%Y-%m-%d') }}</td>
+                            <td>
+                                <span class="badge {% if event.status == 'Active' %}bg-success{% elif event.status == 'Completed' %}bg-primary{% elif event.status == 'Cancelled' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                    {{ event.status }}
+                                </span>
+                            </td>
+                            <td><a class="application-link" href="{{ url_for('organizer_event_applications', event_id=event.id) }}">{{ application_counts.get(event.id, 0) }} <i class="bi bi-arrow-right-short"></i></a></td>
+                            <td>{{ recruitment.get('required', 0) }}</td>
+                            <td>{{ recruitment.get('sent', 0) }}</td>
+                            <td>{{ recruitment.get('delivery_failures', 0) }}</td>
+                            <td>{{ recruitment.get('pending_responses', 0) }}</td>
+                            <td>{{ recruitment.get('confirmed', 0) }}</td>
+                            <td>{{ recruitment.get('vacancies', 0) }}</td>
+                            <td>{{ recruitment.get('backup_queue', 0) }}</td>
+                        </tr>
+                        {% endfor %}
+                        {% if not my_events %}
+                        <tr><td colspan="11" class="text-center text-muted">No events created yet.</td></tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card p-4">
+            <h5 class="fw-bold mb-3">Volunteer Application Status</h5>
+            <div class="text-center py-3">
+                <div class="h2 text-success">{{ stats.pending_applications }}</div>
+                <p class="text-muted mb-0">Pending Applications</p>
+            </div>
+            <div class="text-center py-3 border-top">
+                <div class="h2 text-info">{{ stats.approved_applications }}</div>
+                <p class="text-muted mb-0">Approved Applications</p>
+            </div>
+        </div>
+    </div>
+</div>
+<section class="card p-3 p-md-4 mt-4">
+    <h2 class="h5 fw-bold">Event-wise attendance history</h2>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Event</th><th>Total required</th><th>Total assigned</th><th>Present</th><th>Absent</th><th>Attendance</th><th>Management</th></tr></thead>
+            <tbody>{% for event in my_events %}
+                {% set attendance = attendance_overview.get(event.id, {}) %}
+                <tr><td>{{ event.title }}</td><td>{{ attendance.get('required', 0) }}</td><td>{{ attendance.get('assigned', 0) }}</td><td>{{ attendance.get('present', 0) }}</td><td>{{ attendance.get('absent', 0) }}</td><td>{{ attendance.get('attendance_percentage', 0) }}%</td><td><a href="{{ url_for('organizer_event_attendance', event_id=event.id) }}">Attendance Management</a></td></tr>
+            {% else %}<tr><td colspan="7" class="text-secondary">Create an event to see attendance totals.</td></tr>{% endfor %}</tbody>
+        </table>
+    </div>
+</section>
+<section class="card p-3 p-md-4 mt-4">
+    <h2 class="h5 fw-bold">Recent attendance check-ins</h2>
+    {% if recent_attendance %}
+    <div class="table-responsive"><table class="table align-middle">
+        <thead><tr><th>Volunteer</th><th>Event</th><th>Status</th><th>Check-in timestamp (Asia/Kolkata)</th></tr></thead>
+        <tbody>{% for record,assignment,event,volunteer in recent_attendance %}
+            <tr><td>{{ volunteer.name }}</td><td>{{ event.title }}</td><td>{{ record.status }}</td><td>{{ record.recorded_at|india_datetime }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="text-secondary mb-0">No attendance check-ins have been recorded.</p>{% endif %}
+</section>
+{% endblock %}

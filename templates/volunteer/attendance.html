@@ -1,0 +1,25 @@
+{% extends "dashboard_base.html" %}
+{% block title %}My Attendance History{% endblock %}
+{% block page_title %}My Attendance{% endblock %}
+{% block sidebar %}{% include 'sidebar_volunteer.html' %}{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_volunteer.html' %}{% endblock %}
+{% block content %}
+<div class="page-heading-row mb-4">
+    <div><span class="eyebrow">YOUR COMMUNITY CONTRIBUTIONS</span><h2 class="h3 fw-bold mt-2">Attendance History</h2><p class="text-secondary">Your event-wise attendance records and check-in timestamps (Asia/Kolkata).</p></div>
+    <div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="{{ url_for('volunteer_scan_attendance') }}">Scan Attendance</a><a class="btn btn-outline-primary" href="{{ url_for('volunteer_attendance_qr') }}">My Volunteer QR Code</a></div>
+</div>
+<div class="card p-3 p-md-4">
+    {% if records %}
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Event</th><th>Event date</th><th>Location</th><th>Attendance</th><th>Recorded date and time (Asia/Kolkata)</th><th>Recorded by</th></tr></thead>
+            <tbody>{% for record,assignment,event,actor in records %}
+                <tr><td><b>{{ event.title }}</b></td><td>{{ event.date.strftime('%d %b %Y') }}</td><td>{{ event.location or '—' }}</td><td><span class="badge {% if record.status == 'Present' %}bg-success{% else %}bg-danger{% endif %}">{{ record.status }}</span></td><td>{{ record.recorded_at|india_datetime if record.recorded_at else '—' }}</td><td>{{ actor.name }}</td></tr>
+            {% endfor %}</tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state"><span><i class="bi bi-clock-history"></i></span><b>No attendance records yet</b><small>Attendance history will appear after your event check-in or an organizer records attendance.</small></div>
+    {% endif %}
+</div>
+{% endblock %}

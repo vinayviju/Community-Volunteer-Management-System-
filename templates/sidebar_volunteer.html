@@ -1,0 +1,10 @@
+<a class="nav-link {% if request.endpoint == 'volunteer_dashboard' %}active{% endif %}" href="{{ url_for('volunteer_dashboard') }}"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
+<a class="nav-link {% if request.endpoint in ['public_events', 'public_event_detail'] %}active{% endif %}" href="{{ url_for('public_events') }}"><i class="bi bi-compass"></i>Explore events</a>
+<a class="nav-link {% if request.endpoint == 'volunteer_applications' %}active{% endif %}" href="{{ url_for('volunteer_applications') }}"><i class="bi bi-file-earmark-text"></i>My applications</a>
+<a class="nav-link {% if request.endpoint == 'volunteer_assignments' %}active{% endif %}" href="{{ url_for('volunteer_assignments') }}"><i class="bi bi-calendar2-check"></i>My Assigned Events</a>
+<a class="nav-link {% if request.endpoint == 'volunteer_scan_attendance' %}active{% endif %}" href="{{ url_for('volunteer_scan_attendance') }}"><i class="bi bi-camera"></i>Scan Attendance</a>
+<a class="nav-link {% if request.endpoint == 'volunteer_attendance_qr' %}active{% endif %}" href="{{ url_for('volunteer_attendance_qr') }}"><i class="bi bi-qr-code"></i>My Volunteer QR Code</a>
+<a class="nav-link {% if request.endpoint == 'volunteer_attendance' %}active{% endif %}" href="{{ url_for('volunteer_attendance') }}"><i class="bi bi-clock-history"></i>My Attendance · History</a>
+<a class="nav-link {% if request.endpoint == 'volunteer_recommendations' %}active{% endif %}" href="{{ url_for('volunteer_recommendations') }}"><i class="bi bi-stars"></i>Recommended events</a>
+<a class="nav-link {% if request.endpoint in ['profile', 'profile_edit'] %}active{% endif %}" href="{{ url_for('profile') }}"><i class="bi bi-person-circle"></i>My profile</a>
+<a class="nav-link" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right"></i>Log out</a>

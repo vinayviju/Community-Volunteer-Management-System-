@@ -1,0 +1,62 @@
+{% extends "dashboard_base.html" %}
+{% block title %}User Details{% endblock %}
+{% block page_title %}User Details{% endblock %}
+
+{% block sidebar %}
+{% include 'sidebar_admin.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-4">
+        <div class="card p-4 text-center">
+            <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                <i class="bi bi-person-fill fs-2"></i>
+            </div>
+            <h4 class="fw-bold">{{ user.name }}</h4>
+            <p class="text-muted">{{ user.role }}</p>
+            <span class="badge {% if user.is_active %}bg-success{% else %}bg-danger{% endif %} mb-2">
+                {% if user.is_active %}Active{% else %}Inactive{% endif %}
+            </span>
+            <br>
+            <a href="{{ url_for('admin_users') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i>Back to Users
+            </a>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="card p-4">
+            <h5 class="fw-bold mb-3">Personal Information</h5>
+            <table class="table table-borderless">
+                <tr><td class="fw-semibold text-muted" style="width: 200px;">Full Name</td><td>{{ user.name }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Email</td><td>{{ user.email }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Phone</td><td>{{ user.phone or 'Not provided' }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Role</td><td><span class="badge {% if user.role == 'Admin' %}bg-danger{% elif user.role == 'Organizer' %}bg-info{% else %}bg-success{% endif %}">{{ user.role }}</span></td></tr>
+                <tr><td class="fw-semibold text-muted">Status</td><td><span class="badge {% if user.is_active %}bg-success{% else %}bg-danger{% endif %}">{% if user.is_active %}Active{% else %}Inactive{% endif %}</span></td></tr>
+                <tr><td class="fw-semibold text-muted">Member Since</td><td>{{ user.created_at.strftime('%Y-%m-%d %H:%M') }}</td></tr>
+            </table>
+        </div>
+
+        {% if user.role == 'Volunteer' and user.volunteer_profile %}
+        <div class="card p-4 mt-4">
+            <h5 class="fw-bold mb-3">Volunteer Profile</h5>
+            <table class="table table-borderless">
+                <tr><td class="fw-semibold text-muted" style="width: 200px;">Skills</td><td>{{ user.volunteer_profile.skills or 'Not set' }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Experience</td><td>{{ user.volunteer_profile.experience or 'Not set' }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Availability</td><td>{{ user.volunteer_profile.availability or 'Not set' }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Address</td><td>{{ user.volunteer_profile.address or 'Not set' }}</td></tr>
+            </table>
+        </div>
+        {% elif user.role == 'Organizer' and user.organizer_profile %}
+        <div class="card p-4 mt-4">
+            <h5 class="fw-bold mb-3">Organizer Profile</h5>
+            <table class="table table-borderless">
+                <tr><td class="fw-semibold text-muted" style="width: 200px;">Organization Name</td><td>{{ user.organizer_profile.organization_name or 'Not set' }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Description</td><td>{{ user.organizer_profile.organization_description or 'Not set' }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Contact Info</td><td>{{ user.organizer_profile.contact_information or 'Not set' }}</td></tr>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

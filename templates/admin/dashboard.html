@@ -1,0 +1,93 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block page_title %}Admin Dashboard{% endblock %}
+
+{% block sidebar %}{% include 'sidebar_admin.html' %}{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_admin.html' %}{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="stat-card bg-primary">
+            <div class="stat-value">{{ stats.total_users }}</div>
+            <div class="stat-label">Total Users</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card bg-success">
+            <div class="stat-value">{{ stats.total_volunteers }}</div>
+            <div class="stat-label">Total Volunteers</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card bg-info">
+            <div class="stat-value">{{ stats.total_organizers }}</div>
+            <div class="stat-label">Total Organizers</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card bg-warning">
+            <div class="stat-value">{{ stats.total_events }}</div>
+            <div class="stat-label">Total Events</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-8">
+        <div class="card p-4 h-100">
+            <h5 class="fw-bold mb-4">Recent Registered Users</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Joined</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in recent_users %}
+                        <tr>
+                            <td>{{ user.name }}</td>
+                            <td>{{ user.email }}</td>
+                            <td><span class="badge {% if user.role == 'Admin' %}bg-danger{% elif user.role == 'Organizer' %}bg-info{% else %}bg-success{% endif %}">{{ user.role }}</span></td>
+                            <td class="small text-muted">{{ user.created_at.strftime('%Y-%m-%d') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card p-4 h-100">
+            <h5 class="fw-bold mb-4">Role Distribution</h5>
+            <canvas id="roleChart" height="300"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mt-1"><div class="col-12"><section class="card p-4"><div class="d-flex justify-content-between align-items-center mb-3"><div><h3 class="h5 fw-bold mb-1">Recent activity</h3><p class="small text-secondary mb-0">Latest registrations, applications, and assignments from the database.</p></div><a class="btn btn-light btn-sm" href="{{ url_for('admin_reports') }}">View reports</a></div>{% if activity_items %}<div class="activity-feed">{% for item in activity_items %}<div class="activity-row"><span class="activity-icon"><i class="bi bi-{{ item.icon }}"></i></span><div><b>{{ item.label }}</b><small>{{ item.at.strftime('%d %b %Y · %I:%M %p') if item.at else 'Time unavailable' }}</small></div></div>{% endfor %}</div>{% else %}<div class="empty-state"><span><i class="bi bi-activity"></i></span><b>No activity yet</b><small>Real signups, applications, and assignments will be shown here.</small></div>{% endif %}</section></div></div><script>
+    const ctx = document.getElementById('roleChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Volunteers', 'Organizers', 'Admins'],
+            datasets: [{
+                data: [{{ stats.total_volunteers }}, {{ stats.total_organizers }}, {{ stats.total_admins }}],
+                backgroundColor: ['#198754', '#0dcaf0', '#dc3545'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom' }
+            }
+        }
+    });
+</script>
+{% endblock %}
+

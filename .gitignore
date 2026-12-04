@@ -1,0 +1,19 @@
+# Environment variables
+.env
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.env/
+
+# IDE settings
+.vscode/
+.idea/
+
+# Flask/OS
+instance/
+.pytest_cache/
+.DS_Store

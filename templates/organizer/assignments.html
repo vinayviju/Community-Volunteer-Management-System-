@@ -1,0 +1,11 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Automatic assignments · {{ event.title }}{% endblock %}
+{% block page_title %}Automatic assignments{% endblock %}
+{% block sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block content %}
+<div class="page-heading-row mb-4">
+    <div><span class="eyebrow">AUTOMATIC VOLUNTEER SELECTION</span><h2 class="h3 fw-bold mt-2">{{ event.title }}</h2><p class="text-secondary">The system selects by match score, required headcount, task skills, availability, and schedule conflicts. No individual review or approval is required.</p></div>
+    <a class="btn btn-primary" href="{{ url_for('organizer_event_invitations', event_id=event.id) }}">View invitations and backups</a>
+</div>
+{% endblock %}

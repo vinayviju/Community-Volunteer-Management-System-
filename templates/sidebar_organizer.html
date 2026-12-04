@@ -1,0 +1,5 @@
+<a class="nav-link {% if request.endpoint == 'organizer_dashboard' %}active{% endif %}" href="{{ url_for('organizer_dashboard') }}"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
+<a class="nav-link {% if request.endpoint == 'organizer_events' %}active{% endif %}" href="{{ url_for('organizer_events') }}"><i class="bi bi-calendar2-week"></i>My events</a>
+<a class="nav-link {% if request.endpoint == 'organizer_create_event' %}active{% endif %}" href="{{ url_for('organizer_create_event') }}"><i class="bi bi-calendar2-plus"></i>Create event</a>
+<a class="nav-link {% if request.endpoint in ['profile', 'profile_edit'] %}active{% endif %}" href="{{ url_for('profile') }}"><i class="bi bi-person-circle"></i>Organization profile</a>
+<a class="nav-link" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right"></i>Log out</a>

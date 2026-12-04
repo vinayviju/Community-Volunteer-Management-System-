@@ -1,0 +1,28 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Attendance report · {{ event.title }}{% endblock %}
+{% block page_title %}Attendance report{% endblock %}
+{% block sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block content %}
+<div class="page-heading-row mb-4"><div><span class="eyebrow">EVENT REPORT</span><h2 class="h3 fw-bold mt-2">{{ event.title }}</h2><p class="text-secondary">{{ event.date.strftime('%d %b %Y') }} · {{ event.location }}</p></div><a class="btn btn-primary" href="{{ url_for('organizer_event_report_csv', event_id=event.id) }}"><i class="bi bi-download me-2"></i>Export CSV</a></div>
+<div class="row g-3">
+{% for label, value, color in [('Required volunteers', metrics.required, 'primary'), ('Assigned', metrics.assigned, 'info'), ('Confirmed', metrics.confirmed, 'success'), ('Vacant positions', metrics.vacant, 'warning'), ('Present', metrics.present, 'success'), ('Absentees', metrics.absent, 'danger'), ('Attendance', metrics.attendance_percentage|string ~ '%', 'primary')] %}
+<div class="col-md-4"><div class="stat-card bg-{{ color }}"><div class="stat-value">{{ value }}</div><div class="stat-label">{{ label }}</div></div></div>
+{% endfor %}
+</div>
+<section class="card p-4 mt-4">
+    <h3 class="h5 fw-bold">Task-wise attendance</h3>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Task</th><th>Required</th><th>Assigned</th><th>Confirmed</th><th>Vacant</th><th>Present</th><th>Absentees</th><th>Attendance</th></tr></thead>
+            <tbody>
+            {% for task in metrics.task_rows %}
+                <tr><td>{{ task.task }}</td><td>{{ task.required }}</td><td>{{ task.assigned }}</td><td>{{ task.confirmed }}</td><td>{{ task.vacant }}</td><td>{{ task.present }}</td><td>{{ task.absent }}</td><td>{{ task.attendance_percentage }}%</td></tr>
+            {% else %}
+                <tr><td colspan="8" class="text-secondary text-center">No task positions are configured.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

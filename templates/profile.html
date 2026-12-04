@@ -1,0 +1,62 @@
+{% extends "dashboard_base.html" %}
+{% block title %}My Profile{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+
+{% block sidebar %}
+{% if current_user.role == 'Volunteer' %}
+{% include 'sidebar_volunteer.html' %}
+{% elif current_user.role == 'Organizer' %}
+{% include 'sidebar_organizer.html' %}
+{% else %}
+{% include 'sidebar_admin.html' %}
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-4">
+        <div class="card p-4 text-center">
+            {% if photo %}<img src="{{ url_for('private_photo', filename=photo.photo_path) }}" alt="Your profile photo" class="rounded-circle object-fit-cover mb-3 mx-auto" width="80" height="80">{% else %}<div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;"><i class="bi bi-person-fill fs-2"></i></div>{% endif %}
+            <h4 class="fw-bold">{{ user.name }}</h4>
+            <p class="text-muted">{{ user.role }}</p>
+            <span class="badge {% if user.is_active %}bg-success{% else %}bg-danger{% endif %}">
+                {% if user.is_active %}Active{% else %}Inactive{% endif %}
+            </span>
+            <a href="{{ url_for('profile_edit') }}" class="btn btn-outline-primary btn-sm mt-3">Edit Profile</a>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="card p-4">
+            <h5 class="fw-bold mb-3">Personal Information</h5>
+            <table class="table table-borderless">
+                <tr><td class="fw-semibold text-muted">Full Name</td><td>{{ user.name }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Email</td><td>{{ user.email }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Phone</td><td>{{ user.phone or 'Not provided' }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Role</td><td>{{ user.role }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Member Since</td><td>{{ user.created_at.strftime('%Y-%m-%d') }}</td></tr>
+            </table>
+        </div>
+
+        {% if current_user.role == 'Volunteer' and profile %}
+        <div class="card p-4 mt-4">
+            <h5 class="fw-bold mb-3">Volunteer Profile</h5>
+            <a class="btn btn-outline-primary btn-sm align-self-start mb-3" href="{{ url_for('volunteer_attendance_qr') }}">My Volunteer QR Code</a>
+            <table class="table table-borderless">
+                <tr><td class="fw-semibold text-muted">Skills</td><td>{{ profile.skills or 'Not set' }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Experience</td><td>{{ profile.experience or 'Not set' }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Availability</td><td>{{ profile.availability or 'Not set' }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Address</td><td>{{ profile.address or 'Not set' }}</td></tr>
+            </table>
+        </div>
+        {% elif current_user.role == 'Organizer' and profile %}
+        <div class="card p-4 mt-4">
+            <h5 class="fw-bold mb-3">Organizer Profile</h5>
+            <table class="table table-borderless">
+                <tr><td class="fw-semibold text-muted">Organization</td><td>{{ profile.organization_name or 'Not set' }}</td></tr>
+                <tr><td class="fw-semibold text-muted">Description</td><td>{{ profile.organization_description or 'Not set' }}</td></tr>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

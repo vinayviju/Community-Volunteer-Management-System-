@@ -1,0 +1,89 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Attendance · {{ event.title }}{% endblock %}
+{% block page_title %}Attendance management{% endblock %}
+{% block sidebar %}{% include 'sidebar_organizer.html' if not is_admin else 'sidebar_admin.html' %}{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_organizer.html' if not is_admin else 'sidebar_admin.html' %}{% endblock %}
+{% block content %}
+<div class="page-heading-row mb-4">
+    <div>
+        <span class="eyebrow">EVENT CHECK-IN</span>
+        <h2 class="h3 fw-bold mt-2">{{ event.title }}</h2>
+        <p class="text-secondary">{{ event.date.strftime('%d %b %Y') }} · {{ event.location or 'Location TBD' }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if not is_admin %}
+        <a class="btn btn-primary" href="{{ url_for('organizer_event_qr', event_id=event.id) }}">
+            <i class="bi bi-qr-code me-1"></i>Generate Event QR Code
+        </a>
+        <a class="btn btn-outline-primary" href="{{ url_for('organizer_attendance_scanner', event_id=event.id) }}">
+            <i class="bi bi-camera me-1"></i>Scan Volunteer QR
+        </a>
+        {% endif %}
+        <a class="btn btn-light border" href="{{ url_for('organizer_event_report_csv', event_id=event.id) }}">
+            <i class="bi bi-download me-1"></i>Export Attendance CSV
+        </a>
+    </div>
+</div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl"><div class="stat-card bg-primary"><div class="stat-value">{{ metrics.required }}</div><div class="stat-label">Total required</div></div></div>
+    <div class="col-6 col-xl"><div class="stat-card bg-info"><div class="stat-value">{{ metrics.assigned }}</div><div class="stat-label">Total assigned</div></div></div>
+    <div class="col-6 col-xl"><div class="stat-card bg-success"><div class="stat-value">{{ metrics.present }}</div><div class="stat-label">Present volunteers</div></div></div>
+    <div class="col-6 col-xl"><div class="stat-card bg-danger"><div class="stat-value">{{ metrics.absent }}</div><div class="stat-label">Absent volunteers</div></div></div>
+    <div class="col-12 col-xl"><div class="stat-card bg-warning"><div class="stat-value">{{ metrics.attendance_percentage }}%</div><div class="stat-label">Attendance percentage</div></div></div>
+</div>
+<div class="match-method-note mb-3">
+    <i class="bi bi-info-circle me-2"></i>Only confirmed assignments can be checked in. Event QR tokens expire and are revoked when a new event code is generated. Manual changes and QR check-ins are recorded in the audit history.
+</div>
+<section class="card p-3 p-md-4 mb-4">
+    <h3 class="h5 fw-bold">My Assigned Events · Attendance</h3>
+    {% if rows %}
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Volunteer</th><th>Role</th><th>Attendance</th><th>Check-in timestamp (Asia/Kolkata)</th><th>Attendance Management</th></tr></thead>
+            <tbody>
+            {% for assignment,user,record in rows %}
+                <tr>
+                    <td><b>{{ user.name }}</b><small class="event-description">{{ user.email }}</small></td>
+                    <td>{{ assignment.role or 'Volunteer' }}</td>
+                    <td>
+                        {% if record %}<span class="badge {% if record.status == 'Present' %}bg-success{% else %}bg-danger{% endif %}">{{ record.status }}</span>
+                        {% else %}<span class="text-secondary small">Not recorded</span>{% endif %}
+                    </td>
+                    <td>{{ record.recorded_at|india_datetime if record else '—' }}</td>
+                    <td>
+                        {% if assignment.confirmed == 1 %}
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for value in ['Present','Absent'] %}
+                            <form method="POST" action="{% if is_admin %}{{ url_for('admin_correct_attendance', assignment_id=assignment.id, status=value) }}{% else %}{{ url_for('organizer_record_attendance', assignment_id=assignment.id, status=value) }}{% endif %}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm {% if value == 'Present' %}btn-outline-success{% else %}btn-outline-danger{% endif %}">
+                                    {% if is_admin %}Correct to{% else %}Mark{% endif %} {{ value }}
+                                </button>
+                            </form>
+                            {% endfor %}
+                        </div>
+                        {% else %}<span class="small text-secondary">Confirm assignment first</span>{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state"><span><i class="bi bi-people"></i></span><b>No volunteers are assigned</b><small>Confirmed volunteer assignments will appear here.</small></div>
+    {% endif %}
+</section>
+<section class="card p-3 p-md-4">
+    <h3 class="h5 fw-bold">Attendance History & Audit Log</h3>
+    {% if audit_rows %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Changed at (Asia/Kolkata)</th><th>Actor</th><th>Action</th><th>Previous status</th><th>New status</th></tr></thead>
+            <tbody>{% for audit,actor in audit_rows %}
+                <tr><td>{{ audit.created_at|india_datetime }}</td><td>{{ actor.name }}</td><td>{{ audit.action.replace('_',' ')|title }}</td><td>{{ audit.previous_status or 'Not recorded' }}</td><td>{{ audit.new_status }}</td></tr>
+            {% endfor %}</tbody>
+        </table>
+    </div>
+    {% else %}<p class="text-secondary mb-0">No attendance changes have been recorded yet.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Photo verification · {{ event.title }}{% endblock %}
+{% block page_title %}Manual photo verification{% endblock %}
+{% block sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block content %}
+<div class="page-heading-row mb-4"><div><span class="eyebrow">PRIVACY-CONSCIOUS REVIEW</span><h2 class="h3 fw-bold mt-2">{{ event.title }}</h2><p class="text-secondary">Compare submitted images manually only when the volunteer has consented. Automated facial recognition is not used.</p></div></div>
+{% for review, user in reviews %}
+<article class="card p-4 mb-3">
+    <div class="d-flex flex-wrap justify-content-between gap-2"><div><h3 class="h5 fw-bold">{{ user.name }}</h3><span class="badge bg-secondary">{{ review.status }}</span></div><small class="text-secondary">Submitted {{ review.created_at.strftime('%d %b %Y %H:%M') }}</small></div>
+    <div class="row g-3 my-2">
+        <div class="col-sm-6"><b>Registered profile photo</b>{% set registered = volunteer_photos.get(user.id) %}{% if registered %}<img class="d-block mt-2 rounded" src="{{ url_for('private_photo', filename=registered.photo_path) }}" alt="Registered profile photo" style="max-width:260px;max-height:260px">{% else %}<p class="text-secondary">No profile photo available.</p>{% endif %}</div>
+        <div class="col-sm-6"><b>Submitted live photo</b><img class="d-block mt-2 rounded" src="{{ url_for('private_photo', filename=review.live_photo_path) }}" alt="Volunteer-submitted photo for manual review" style="max-width:260px;max-height:260px"></div>
+    </div>
+    {% if review.status == 'Pending' %}<div class="d-flex flex-wrap gap-2">{% for action, label in [('Verified','Verify identity and authorize QR check-in'),('Uncertain','Uncertain'),('Rejected','Rejected')] %}<form method="POST" action="{{ url_for('organizer_review_photo', verification_id=review.id, action=action) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm {% if action == 'Verified' %}btn-outline-success{% else %}btn-outline-secondary{% endif %}" type="submit">{{ label }}</button></form>{% endfor %}</div>{% elif review.reviewed_at %}<small class="text-secondary">Reviewed {{ review.reviewed_at.strftime('%d %b %Y %H:%M') }}</small>{% endif %}
+</article>
+{% else %}<div class="empty-state"><span><i class="bi bi-person-bounding-box"></i></span><b>No photo verification requests</b><small>Volunteer submissions with consent will appear here.</small></div>{% endfor %}
+{% endblock %}

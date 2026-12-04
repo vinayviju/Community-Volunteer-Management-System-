@@ -1,0 +1,51 @@
+{% extends "dashboard_base.html" %}
+{% block title %}My events{% endblock %}
+{% block page_title %}My events{% endblock %}
+{% block sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block content %}
+<div class="page-heading-row mb-4">
+    <div><span class="eyebrow">YOUR ORGANIZATION</span><h2 class="h3 fw-bold mt-2">Event management</h2><p class="text-secondary">Track events, recruit volunteers, and record attendance.</p></div>
+    <a class="btn btn-primary" href="{{ url_for('organizer_create_event') }}"><i class="bi bi-plus-lg me-2"></i>Create event</a>
+</div>
+<div class="row g-3">
+{% for event in events %}
+    <div class="col-lg-6">
+        <article class="managed-event-card">
+            <div class="d-flex justify-content-between align-items-start"><span class="event-icon"><i class="bi bi-calendar2-event"></i></span><span class="badge {% if event.status == 'Active' %}bg-success{% elif event.status == 'Completed' %}bg-primary{% elif event.status == 'Cancelled' %}bg-danger{% else %}bg-secondary{% endif %}">{{ event.status }}</span></div>
+            <h3>{{ event.title }}</h3><p>{{ event.description|truncate(140) }}</p>
+            <div class="event-meta"><span><i class="bi bi-calendar3"></i>{{ event.date.strftime('%d %b %Y · %I:%M %p') }}</span><span><i class="bi bi-geo-alt"></i>{{ event.location or 'Location TBD' }}</span><span><i class="bi bi-people"></i>{{ event.volunteer_count }} positions</span></div>
+            <div class="managed-event-footer">
+                <a href="{{ url_for('organizer_edit_event', event_id=event.id) }}"><i class="bi bi-pencil me-1"></i>Edit</a>
+                <a href="{{ url_for('organizer_event_applications', event_id=event.id) }}"><i class="bi bi-people me-1"></i>{{ application_counts.get(event.id, 0) }} applications</a>
+                <a href="{{ url_for('organizer_event_recommendations', event_id=event.id) }}"><i class="bi bi-stars me-1"></i>Matching scores</a>
+                <a href="{{ url_for('organizer_event_invitations', event_id=event.id) }}"><i class="bi bi-envelope me-1"></i>Invitations</a>
+                <a href="{{ url_for('organizer_event_attendance', event_id=event.id) }}"><i class="bi bi-clock-history me-1"></i>Attendance</a>
+                <a href="{{ url_for('organizer_event_report', event_id=event.id) }}"><i class="bi bi-file-earmark-bar-graph me-1"></i>Reports</a>
+                <a href="{{ url_for('organizer_photo_verifications', event_id=event.id) }}"><i class="bi bi-person-bounding-box me-1"></i>Photo review</a>
+                <a href="{{ url_for('organizer_event_qr', event_id=event.id) }}"><i class="bi bi-qr-code me-1"></i>Download check-in QR</a>
+            </div>
+            <form method="POST" action="{{ url_for('organizer_update_event_status', event_id=event.id) }}" class="d-flex gap-2 mt-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="visually-hidden" for="status-{{ event.id }}">Event status</label>
+                <select class="form-select form-select-sm" id="status-{{ event.id }}" name="status" aria-label="Event status">
+                    {% for status in ['Active', 'Completed', 'Cancelled'] %}<option value="{{ status }}" {% if event.status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}
+                </select>
+                <button class="btn btn-sm btn-outline-secondary" type="submit">Update status</button>
+            </form>
+            {% if event.status == 'Active' %}
+            <form method="POST" action="{{ url_for('organizer_send_invitations', event_id=event.id) }}" class="mt-3"
+                  onsubmit="return confirm('Send invitations to the highest-ranked eligible volunteers for this event?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-primary w-100" type="submit">
+                    <i class="bi bi-send me-2"></i>Finalize / Send Invitations
+                </button>
+            </form>
+            {% endif %}
+        </article>
+    </div>
+{% else %}
+    <div class="col-12"><div class="empty-state"><span><i class="bi bi-calendar2-plus"></i></span><b>No events created yet</b><small>Create your first event to invite volunteers.</small><a href="{{ url_for('organizer_create_event') }}" class="btn btn-primary btn-sm mt-3">Create event</a></div></div>
+{% endfor %}
+</div>
+{% endblock %}

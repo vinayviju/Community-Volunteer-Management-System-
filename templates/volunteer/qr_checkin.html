@@ -1,0 +1,23 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Event check-in{% endblock %}
+{% block page_title %}Event check-in{% endblock %}
+{% block sidebar %}{% include 'sidebar_volunteer.html' %}{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_volunteer.html' %}{% endblock %}
+{% block content %}
+<section class="card p-3 p-md-4">
+    <span class="eyebrow">SECURE EVENT CHECK-IN</span>
+    <h2 class="h3 fw-bold mt-2">{{ event.title }}</h2>
+    <p>{{ event.date.strftime('%d %B %Y') }} · {{ event.location or 'Location to be announced' }}</p>
+    {% if already_checked_in %}
+    <div class="alert alert-info" role="status">Attendance has already been marked for this event.</div>
+    {% else %}
+    <p class="text-secondary">Your confirmed assignment and the event's secure QR token have been verified.</p>
+    <p class="small text-secondary">Event QR expires {{ expires_at.strftime('%d %b %Y at %I:%M %p') }} Asia/Kolkata.</p>
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-primary btn-lg" type="submit">Mark my attendance</button>
+    </form>
+    {% endif %}
+    <a class="btn btn-outline-secondary align-self-start mt-3" href="{{ url_for('volunteer_attendance') }}">My Attendance History</a>
+</section>
+{% endblock %}

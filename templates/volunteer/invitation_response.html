@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Volunteer invitation{% endblock %}
+{% block content %}
+<section class="container py-5" style="max-width:760px">
+    <div class="card p-4 p-md-5">
+        <span class="eyebrow">VOLUNTEER INVITATION</span>
+        <h1 class="h3 fw-bold mt-2">{{ event.title if event else 'Event invitation' }}</h1>
+        {% if completed %}
+        {% if response_action == 'accept' %}
+        <div class="alert alert-success mt-3"><strong>Invitation accepted.</strong> Your place is confirmed.</div>
+        {% else %}
+        <div class="alert alert-info mt-3"><strong>Invitation declined.</strong> The organizer can now invite a backup volunteer.</div>
+        {% endif %}
+        <p class="text-secondary">Your response has been recorded. You do not need an account or login to respond to an invitation.</p>
+        <div class="row g-3">
+            <div class="col-sm-6"><b>Date</b><div>{{ event.date.strftime('%d %B %Y') }}</div></div>
+            <div class="col-sm-6"><b>Time</b><div>{{ event.start_time.strftime('%I:%M %p') if event.start_time else event.date.strftime('%I:%M %p') }} – {{ event.end_time.strftime('%I:%M %p') if event.end_time else 'To be announced' }}</div></div>
+            <div class="col-sm-6"><b>Location</b><div>{{ event.location or 'To be announced' }}</div></div>
+            <div class="col-sm-6"><b>Task</b><div>{{ invitation.task_name or 'Volunteer' }}</div></div>
+        </div>
+        {% elif unavailable %}
+        {% if invitation.status == 'Accepted' %}
+        <div class="alert alert-success mt-3"><strong>Already accepted.</strong> Your place is confirmed.</div>
+        {% elif invitation.status == 'Declined' %}
+        <div class="alert alert-info mt-3"><strong>Already declined.</strong> Your response was recorded and cannot be changed here.</div>
+        {% elif invitation.status == 'Expired' %}
+        <div class="alert alert-warning mt-3"><strong>Invitation expired.</strong> The 8-hour response period has ended. Contact the organizer if you need help.</div>
+        {% else %}
+        <div class="alert alert-warning mt-3">This invitation is no longer active. Contact the organizer if you think this is an error.</div>
+        {% endif %}
+        {% else %}
+        <p class="text-secondary">{{ event.description }}</p>
+        <div class="row g-3 mb-4"><div class="col-sm-6"><b>Date</b><div>{{ event.date.strftime('%d %B %Y') }}</div></div><div class="col-sm-6"><b>Time</b><div>{{ event.start_time.strftime('%I:%M %p') if event.start_time else event.date.strftime('%I:%M %p') }} – {{ event.end_time.strftime('%I:%M %p') if event.end_time else 'To be announced' }}</div></div><div class="col-sm-6"><b>Location</b><div>{{ event.location }}</div></div><div class="col-sm-6"><b>Task</b><div>{{ invitation.task_name or 'Volunteer' }}</div></div></div>
+        <p class="small text-secondary">This secure invitation expires {{ invitation.expires_at.strftime('%d %B %Y at %H:%M') if invitation.expires_at else 'soon' }}.</p>
+        <form method="POST" class="d-grid d-sm-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary btn-lg" name="response" value="accept">Accept invitation</button><button class="btn btn-outline-secondary btn-lg" name="response" value="decline">Decline</button></form>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

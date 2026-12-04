@@ -1,0 +1,24 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Applications · {{ event.title }}{% endblock %}
+{% block page_title %}Volunteer applications{% endblock %}
+{% block sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block content %}
+<div class="event-page-head mb-4">
+    <div><span class="eyebrow">EVENT APPLICATIONS</span><h2 class="h3 fw-bold mt-2 mb-1">{{ event.title }}</h2><p class="text-secondary mb-0">{{ event.date.strftime('%d %B %Y, %I:%M %p') }} · {{ event.location }}</p></div>
+    <a class="btn btn-light border" href="{{ url_for('organizer_event_invitations', event_id=event.id) }}">Automatic invitations</a>
+</div>
+<div class="alert alert-primary">Volunteer selection is automatic. Applications are informational and do not require individual organizer approval; invitations are sent by matching score and required headcount.</div>
+<div class="card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3"><div><h3 class="h5 fw-bold mb-1">Volunteer applications</h3><p class="small text-secondary mb-0">Review profiles and automatic invitation status without selecting individuals.</p></div><span class="badge rounded-pill text-bg-light">{{ applications|length }} applications</span></div>
+    {% if applications %}
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Volunteer</th><th>Skills & experience</th><th>Availability</th><th>Application</th></tr></thead><tbody>
+    {% for application, user, profile in applications %}
+    <tr><td><b>{{ user.name }}</b><small class="event-description">{{ user.email }}</small></td><td>{{ profile.skills if profile and profile.skills else 'Skills not provided' }}<small class="event-description">{{ profile.experience if profile and profile.experience else 'Experience not provided' }}</small></td><td>{{ profile.availability if profile and profile.availability else 'Not provided' }}</td><td><span class="badge status-{{ application.status|lower }}">{{ application.status }}</span></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+    {% else %}
+    <div class="empty-state"><span><i class="bi bi-inbox"></i></span><b>No applications yet</b><small>Volunteer profiles are matched automatically; an application is not required for invitation.</small></div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Invitations · {{ event.title }}{% endblock %}
+{% block page_title %}Automatic volunteer selection{% endblock %}
+{% block sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block mobile_sidebar %}{% include 'sidebar_organizer.html' %}{% endblock %}
+{% block content %}
+<div class="page-heading-row mb-4">
+    <div>
+        <span class="eyebrow">RANKED INVITATIONS & BACKUPS</span>
+        <h2 class="h3 fw-bold mt-2">{{ event.title }}</h2>
+        <p class="text-secondary mb-0">Top-ranked eligible volunteers are invited automatically. Declines and expirations promote the next eligible backup.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-light border" href="{{ url_for('organizer_event_recommendations', event_id=event.id) }}">Matching scores</a>
+        {% if event.status == 'Active' %}
+        <form method="POST" action="{{ url_for('organizer_send_invitations', event_id=event.id) }}"
+              onsubmit="return confirm('Send invitations to the highest-ranked eligible volunteers for this event?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-primary" type="submit">Finalize / Send Invitations</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="stat-card bg-primary"><div class="stat-value">{{ metrics.required }}</div><div class="stat-label">Required positions</div></div></div>
+    <div class="col-md-3"><div class="stat-card bg-success"><div class="stat-value">{{ metrics.confirmed }}</div><div class="stat-label">Confirmed</div></div></div>
+    <div class="col-md-3"><div class="stat-card bg-warning"><div class="stat-value">{{ metrics.vacant }}</div><div class="stat-label">Vacant positions</div></div></div>
+    <div class="col-md-3"><div class="stat-card bg-info"><div class="stat-value">{{ queued_count }}</div><div class="stat-label">Ranked backups queued</div></div></div>
+</div>
+{% if event.volunteers_filled_at %}
+<div class="alert alert-success"><i class="bi bi-check-circle me-2"></i>All required positions were confirmed {{ event.volunteers_filled_at.strftime('%d %b %Y %H:%M') }}.</div>
+{% endif %}
+{% if no_backup_candidates %}
+<div class="alert alert-warning"><i class="bi bi-exclamation-circle me-2"></i>No eligible backup candidates remain. Confirmed volunteers: {{ metrics.confirmed }} of {{ metrics.required }} required.</div>
+{% endif %}
+<div class="alert alert-info">
+    <i class="bi bi-info-circle me-2"></i>“SMTP accepted” means the mail server accepted the submission.
+    This application does not receive provider delivery or bounce events, so it cannot confirm inbox delivery.
+</div>
+<div class="card p-4">
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Rank</th><th>Volunteer</th><th>Total score</th><th>Score breakdown</th><th>Task</th><th>Invitation status</th><th>SMTP submission</th><th>Accepted at</th><th>Expires</th><th>Responded</th></tr></thead>
+            <tbody>
+            {% for invitation, user, breakdown in invitations %}
+                {% set components = breakdown.get('components', {}) %}
+                {% set mail = email_diagnostics[invitation.id] %}
+                <tr>
+                    <td>#{{ invitation.rank }}</td>
+                    <td>{{ user.name }}</td>
+                    <td>{{ '%.2f'|format(invitation.match_score) if invitation.match_score is not none else '—' }}%</td>
+                    <td class="small">
+                        S {{ components.get('skill', '—') }} ·
+                        E {{ components.get('experience', '—') }} ·
+                        A {{ components.get('availability', '—') }} ·
+                        V {{ components.get('verified_evidence', '—') }}
+                    </td>
+                    <td>{{ invitation.task_name or 'Pending task match' }}</td>
+                    <td><span class="badge {% if invitation.status == 'Accepted' %}bg-success{% elif invitation.status == 'Sent' %}bg-primary{% elif invitation.status == 'Queued' %}bg-warning text-dark{% elif invitation.status in ('Expired', 'Declined', 'DeliveryFailed', 'Ineligible') %}bg-danger{% else %}bg-secondary{% endif %}">{{ invitation.status }}</span></td>
+                    <td>
+                        {% if invitation.delivery_status == 'Sent' %}
+                            <span class="badge bg-info text-dark">SMTP accepted</span>
+                            <div class="small text-secondary">Inbox delivery unconfirmed</div>
+                        {% elif invitation.delivery_status == 'Resend failed' %}
+                            <span class="badge bg-info text-dark">Original SMTP submission accepted</span>
+                            <div class="small text-danger">Copy resend failed; inbox delivery remains unconfirmed</div>
+                        {% else %}
+                            {{ invitation.delivery_status }}
+                        {% endif %}
+                        {% if invitation.delivery_attempts %}<div class="small text-secondary">{{ invitation.delivery_attempts }} delivery attempt(s)</div>{% endif %}
+                        {% if invitation.next_attempt_at %}<div class="small text-secondary">Retry after {{ invitation.next_attempt_at.strftime('%d %b %Y %H:%M:%S') }}</div>{% endif %}
+                        {% if invitation.last_delivery_error %}<div class="small text-danger">{{ invitation.last_delivery_error }}</div>{% endif %}
+                        <details class="small mt-2">
+                            <summary>Email configuration diagnostic</summary>
+                            <div class="mt-2"><b>Recipient used:</b> {{ mail.recipient or 'Not configured' }} (registered volunteer email; {% if mail.recipient_valid %}valid format{% else %}invalid format{% endif %})</div>
+                            <div><b>SMTP sender:</b> {{ mail.sender or 'Not configured' }} ({% if mail.sender_valid %}valid format{% else %}invalid format{% endif %})</div>
+                            <div><b>SMTP host:</b> {% if mail.smtp_host_configured %}configured{% else %}not configured{% endif %}; port {{ mail.smtp_port }}; TLS {% if mail.smtp_tls_enabled %}enabled{% else %}disabled{% endif %}</div>
+                            <div><b>SMTP authentication:</b> {{ mail.smtp_authentication }}; public invitation URL {% if mail.public_base_url_valid %}valid format{% else %}not configured or invalid{% endif %}</div>
+                        </details>
+                        {% if event.status == 'Active' and invitation.status == 'DeliveryFailed' and not invitation.sent_at and not invitation.expires_at and not invitation.responded_at %}
+                        <form method="POST" class="mt-2" action="{{ url_for('organizer_resend_invitation', event_id=event.id, invitation_id=invitation.id) }}"
+                              onsubmit="return confirm('Retry this failed email using the existing invitation and assignment?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-arrow-clockwise me-1"></i>Resend failed email</button>
+                        </form>
+                        {% elif event.status == 'Active' and invitation.status == 'Sent' and invitation.delivery_status in ('Sent', 'Resend failed') and invitation.expires_at and invitation.expires_at > now and not invitation.responded_at %}
+                        <form method="POST" class="mt-2" action="{{ url_for('organizer_resend_invitation', event_id=event.id, invitation_id=invitation.id) }}"
+                              onsubmit="return confirm('Send another email copy? This will not extend the invitation deadline.');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-envelope-arrow-up me-1"></i>Resend email copy</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    <td>{{ invitation.sent_at.strftime('%d %b %Y %H:%M:%S') if invitation.sent_at else '—' }}</td>
+                    <td>{{ invitation.expires_at.strftime('%d %b %Y %H:%M:%S') if invitation.expires_at else '—' }}</td>
+                    <td>{{ invitation.responded_at.strftime('%d %b %Y %H:%M:%S') if invitation.responded_at else '—' }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="10" class="text-center text-secondary">No eligible volunteer matches yet. The system will populate this ranked pool when eligible profiles are available.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

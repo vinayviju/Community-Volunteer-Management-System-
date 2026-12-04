@@ -1,0 +1,9 @@
+<a class="nav-link {% if request.endpoint == 'admin_dashboard' %}active{% endif %}" href="{{ url_for('admin_dashboard') }}"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
+<a class="nav-link {% if request.endpoint in ['admin_users', 'admin_user_detail'] %}active{% endif %}" href="{{ url_for('admin_users') }}"><i class="bi bi-people-fill"></i>All users</a>
+<a class="nav-link" href="{{ url_for('admin_users', role='Volunteer') }}"><i class="bi bi-person-heart"></i>Volunteers</a>
+<a class="nav-link" href="{{ url_for('admin_users', role='Organizer') }}"><i class="bi bi-person-workspace"></i>Organizers</a>
+<a class="nav-link {% if request.endpoint == 'admin_events' %}active{% endif %}" href="{{ url_for('admin_events') }}"><i class="bi bi-calendar2-week"></i>Events</a>
+<a class="nav-link {% if request.endpoint == 'admin_reports' %}active{% endif %}" href="{{ url_for('admin_reports') }}"><i class="bi bi-bar-chart-line"></i>Reports</a>
+<a class="nav-link {% if request.endpoint == 'admin_settings' %}active{% endif %}" href="{{ url_for('admin_settings') }}"><i class="bi bi-gear"></i>Settings</a>
+<a class="nav-link {% if request.endpoint in ['profile', 'profile_edit'] %}active{% endif %}" href="{{ url_for('profile') }}"><i class="bi bi-person-circle"></i>My profile</a>
+<a class="nav-link" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right"></i>Log out</a>
