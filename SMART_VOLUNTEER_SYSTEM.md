@@ -2,7 +2,7 @@
 
 ## Database safety and setup
 
-The application continues to use the configured MySQL database. Set `DATABASE_URL` and a stable, random `SECRET_KEY` in the environment. Before running any migration, take and verify a database backup and confirm `DATABASE_URL` targets the intended database. Existing installations must run the additive migrations `python migrate_add_event_columns.py` (if required by the legacy schema) and `.\venv\Scripts\python.exe migrate_invitation_workflow.py` once before starting the updated app. The invitation migration adds score, timestamp, and email-retry columns and creates only missing tables; it does not drop tables or delete existing records. `db.create_all()` only creates missing tables. The current anonymous-response and event-activation changes add no schema columns, so no additional migration is needed for them.
+The application continues to use the configured MySQL database. Set `DATABASE_URL` and a stable, random `SECRET_KEY` in the environment. Before running any migration, take and verify a database backup and confirm `DATABASE_URL` targets the intended database. Existing installations must run the additive migrations `python migrate_add_event_columns.py` (if required by the legacy schema), `.\venv\Scripts\python.exe migrate_invitation_workflow.py`, and `.\venv\Scripts\python.exe migrate_geofenced_attendance.py` once before starting the updated app. The invitation migration adds score, timestamp, and email-retry columns and creates only missing tables; the geofenced attendance migration adds event coordinates/radius and check-in/check-out timestamps. These migrations do not drop tables or delete existing records. `db.create_all()` only creates missing tables.
 
 Automated tests override the database URI with SQLite in memory and clear only rows in that temporary test database between tests.
 
@@ -107,9 +107,13 @@ To verify SMTP delivery, create an event with an eligible volunteer and confirm 
 
 Organizers open an event's **Attendance Management** page to generate and display an event QR code, scan individual volunteer codes, review attendance history, and export the event attendance CSV. Generating a replacement event code revokes older event tokens. Event tokens are random, stored only as SHA-256 digests, and expire two days after the event end time. The QR link is built from `PUBLIC_BASE_URL`; generation is refused if the configured URL is missing or unsafe.
 
-Volunteers have visible dashboard actions for **Scan Attendance**, **My Volunteer QR Code**, **My Assigned Events**, and **My Attendance**. Scanning the event QR verifies the signed-in volunteer's confirmed assignment on the server and records attendance automatically. The alternative volunteer QR is a random, hashed, 15-minute bearer token with no volunteer ID in its payload. The organizer scanner derives volunteer identity from the token, checks its expiry/revocation and confirmed assignment to the event being scanned, and never accepts a browser-submitted volunteer ID. Regenerating a volunteer code revokes older codes; volunteers can also explicitly revoke their active code. A unique database constraint on attendance assignment rows prevents duplicate check-ins. Manual organizer attendance and administrator corrections create audit entries with actor, event, volunteer, prior/new status, action, and timestamp. Administrators can review and correct attendance from the event monitor.
+Organizers configure the event venue latitude/longitude and select a 100 m, 200 m, or 500 m attendance radius when creating or editing an event. Coordinates can be entered or filled from the organizer's device while at the venue. Existing events may leave GPS unset, but event-QR attendance is unavailable until an organizer configures a valid location and radius.
 
-The camera scanner uses the browser's `BarcodeDetector` API when available and a pinned `jsQR` decoder fallback for camera frames and QR image uploads. QR decoding runs in the browser; scan images are not uploaded to the decoder CDN. It requests camera permission only after the user presses **Start camera**, defaults to the rear camera, and offers camera selection and a 10 MB-limited image upload. Recent Android Chrome and desktop Chrome/Edge are supported when the `jsQR` fallback script can load. If the browser lacks both decoders, or the CDN is blocked, the scanner reports that clearly. The camera API requires HTTPS (or a browser-trusted localhost origin); LAN HTTP is not a secure context. The QR scanner performs authenticated, CSRF-protected POST requests. Photo verification remains optional and does not block a confirmed volunteer's QR attendance.
+Volunteers have visible dashboard actions for **Scan Attendance**, **My Volunteer QR Code**, **My Assigned Events**, and **My Attendance**. Scanning the event QR verifies the signed-in volunteer's confirmed assignment and token on the server, obtains a fresh browser GPS position for each action, and independently verifies check-in and check-out using the event's Haversine distance. The server requires valid coordinate values, calculates distance itself, rejects out-of-radius attempts, and reports the distance without retaining volunteer coordinates. Check-in and check-out timestamps are saved on the existing attendance row; a repeated check-in or check-out is rejected. Legacy event-QR attendance rows remain identifiable through the existing audit history. The alternative volunteer QR is a random, hashed, 15-minute bearer token with no volunteer ID in its payload. The organizer scanner derives volunteer identity from the token, checks its expiry/revocation and confirmed assignment to the event being scanned, and never accepts a browser-submitted volunteer ID. Regenerating a volunteer code revokes older codes; volunteers can also explicitly revoke their active code. A unique database constraint on attendance assignment rows prevents duplicate attendance records. Manual organizer attendance and administrator corrections create audit entries with actor, event, volunteer, prior/new status, action, and timestamp. Administrators can review and correct attendance from the event monitor.
+
+The camera scanner uses the browser's `BarcodeDetector` API when available and a pinned `jsQR` decoder fallback for camera frames and QR image uploads. QR decoding runs in the browser; scan images are not uploaded to the decoder CDN. It requests camera permission only after the user presses **Start camera**, defaults to the rear camera, and offers camera selection and a 10 MB-limited image upload. Browser location is requested only after an event attendance QR is scanned, and is requested again for check-out; location is not collected for organizer scans of volunteer QR codes. Recent Android Chrome and desktop Chrome/Edge are supported when the `jsQR` fallback script can load. If the browser lacks both decoders, or the CDN is blocked, the scanner reports that clearly. Camera and GPS browser APIs require HTTPS (or a browser-trusted localhost origin); LAN HTTP is not a secure context. The QR scanner performs authenticated, CSRF-protected POST requests. Photo verification remains optional and does not block a confirmed volunteer's QR attendance.
+
+GPS verification is an attendance-location check, not continuous tracking or a proof of identity. Browser coordinates can be inaccurate or spoofed, and the Haversine calculation does not prevent GPS spoofing. Do not describe this feature as spoof-proof. The application stores only the attendance action timestamps, not the volunteer's submitted coordinates.
 
 Attendance timestamps continue to be stored as UTC, preserving existing records and database conventions. The web interface renders timestamps in `Asia/Kolkata`. Run the additive migration once before deploying the new QR features:
 
@@ -117,9 +121,15 @@ Attendance timestamps continue to be stored as UTC, preserving existing records 
 .\venv\Scripts\python.exe migrate_qr_attendance.py
 ```
 
-The migration creates only missing `volunteer_qr_tokens` and `attendance_audit` tables and adds nullable `event_qr_tokens.revoked_at` if needed. It does not drop tables or modify existing attendance rows.
+The QR migration creates only missing `volunteer_qr_tokens` and `attendance_audit` tables and adds nullable `event_qr_tokens.revoked_at` if needed. Then run the additive geofenced attendance migration:
 
-Organizer attendance reports include event totals and per-task required, assigned, confirmed, vacant, present, absent, and attendance-percentage values; the CSV export contains both summary and task rows. Event locations remain organizer-entered text. Event and volunteer pages link to a map search using that location text; no coordinates are fabricated.
+```powershell
+.\venv\Scripts\python.exe migrate_geofenced_attendance.py
+```
+
+It adds nullable `events.gps_latitude`, `events.gps_longitude`, and `events.attendance_radius_m` columns plus nullable `attendance.check_in_at` and `attendance.check_out_at` columns. It is safe to rerun and does not drop tables, delete records, or store GPS coordinates in attendance rows. Back up the database and verify the configured target before running it. Organizers must update existing events with GPS coordinates and a radius before those events can use the event QR scanner.
+
+Organizer attendance reports include event totals and per-task required, assigned, confirmed, vacant, present, absent, and attendance-percentage values; the CSV export contains both summary and task rows. Event addresses remain organizer-entered text; geofence coordinates are entered or obtained separately and are not fabricated.
 
 ### Run the application and enable mobile camera access
 
@@ -128,6 +138,7 @@ From the project directory in PowerShell, install the pinned dependencies (inclu
 ```powershell
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
 .\venv\Scripts\python.exe migrate_qr_attendance.py
+.\venv\Scripts\python.exe migrate_geofenced_attendance.py
 .\venv\Scripts\python.exe -m flask --app app run --host 0.0.0.0 --port 5000
 ```
 

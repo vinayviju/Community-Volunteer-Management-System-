@@ -18,6 +18,7 @@ from urllib.parse import urljoin, urlsplit
 import hashlib
 import ipaddress
 import json
+import math
 import os
 import secrets
 import smtplib
@@ -58,9 +59,9 @@ def _utc_now_naive():
 
 
 @app.template_filter('india_datetime')
-def _format_india_datetime(value, format_string='%d %b %Y · %I:%M:%S %p'):
+def _format_india_datetime(value, format_string='%d %b %Y Ã‚Â· %I:%M:%S %p'):
     if value is None:
-        return '—'
+        return 'Ã¢â‚¬â€'
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
     return value.astimezone(ZoneInfo('Asia/Kolkata')).strftime(format_string)
@@ -141,6 +142,9 @@ class Event(db.Model):
     start_time = db.Column(db.DateTime)
     end_time = db.Column(db.DateTime)
     location = db.Column(db.String(200))
+    gps_latitude = db.Column(db.Numeric(10, 7))
+    gps_longitude = db.Column(db.Numeric(10, 7))
+    attendance_radius_m = db.Column(db.Integer)
     required_skills = db.Column(db.Text)
     volunteer_count = db.Column(db.Integer, default=0)
     status = db.Column(db.String(20), default='Active')  # Active, Completed, Cancelled
@@ -176,6 +180,8 @@ class Attendance(db.Model):
     status = db.Column(db.String(20), nullable=False)  # Present, Absent
     recorded_at = db.Column(db.DateTime, default=_utc_now_naive, nullable=False)
     recorded_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    check_in_at = db.Column(db.DateTime)
+    check_out_at = db.Column(db.DateTime)
 
 
 class AttendanceAudit(db.Model):
@@ -302,6 +308,47 @@ def load_user(user_id):
 
 def _token_digest(token):
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
+
+
+def _validated_coordinate(value, minimum, maximum):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    coordinate = float(value)
+    if not math.isfinite(coordinate) or not minimum <= coordinate <= maximum:
+        return None
+    return coordinate
+
+
+def _event_geofence(event):
+    try:
+        latitude = float(event.gps_latitude)
+        longitude = float(event.gps_longitude)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    radius = event.attendance_radius_m
+    if (
+        not math.isfinite(latitude)
+        or not -90 <= latitude <= 90
+        or not math.isfinite(longitude)
+        or not -180 <= longitude <= 180
+        or radius not in (100, 200, 500)
+    ):
+        return None
+    return latitude, longitude, radius
+
+
+def _haversine_distance_meters(latitude1, longitude1, latitude2, longitude2):
+    earth_radius_m = 6_371_000
+    latitude_delta = math.radians(latitude2 - latitude1)
+    longitude_delta = math.radians(longitude2 - longitude1)
+    haversine = (
+        math.sin(latitude_delta / 2) ** 2
+        + math.cos(math.radians(latitude1))
+        * math.cos(math.radians(latitude2))
+        * math.sin(longitude_delta / 2) ** 2
+    )
+    central_angle = 2 * math.asin(math.sqrt(min(1.0, max(0.0, haversine))))
+    return earth_radius_m * central_angle
 
 
 def _safe_database_target(url):
@@ -517,7 +564,7 @@ def _invitation_mail_diagnostic(volunteer):
         'smtp_port': app.config.get('SMTP_PORT', 587),
         'smtp_tls_enabled': bool(app.config.get('SMTP_USE_TLS', True)),
         'smtp_authentication': authentication,
-        'public_base_url_valid': _valid_invitation_base_url(base_url),
+        'public_base_url_valid': _valid_invitation_email_base_url(base_url),
     }
 
 
@@ -572,6 +619,27 @@ def _private_upload(field_name='profile_photo'):
     return stored_name
 
 
+def _valid_invitation_email_base_url(value):
+    if _valid_invitation_base_url(value):
+        return True
+
+    if app.testing or not app.config.get('ALLOW_LOCAL_INVITATION_URLS', False):
+        return False
+
+    try:
+        parsed = urlsplit(value or '')
+        return (
+            parsed.scheme == 'http'
+            and parsed.hostname == '127.0.0.1'
+            and parsed.port == 5000
+            and not parsed.username
+            and not parsed.password
+            and not parsed.query
+            and not parsed.fragment
+        )
+    except ValueError:
+        return False
+
 def _send_invitation(invitation, token, expiration_at=None):
     host = app.config.get('SMTP_HOST')
     sender = app.config.get('SMTP_SENDER')
@@ -603,7 +671,7 @@ def _send_invitation(invitation, token, expiration_at=None):
         or not _valid_mail_address(recipient)
         or '\r' in sender or '\n' in sender
         or '\r' in recipient or '\n' in recipient
-        or not _valid_invitation_base_url(public_base_url)
+        or not _valid_invitation_email_base_url(public_base_url)
     ):
         invitation.delivery_status = 'Failed'
         invitation.last_delivery_error = 'Sender, recipient, or invitation base URL is invalid.'
@@ -2242,7 +2310,7 @@ def apply_for_event(event_id):
         app.logger.exception('Application save failed for volunteer %s and event %s', current_user.id, event.id)
         flash('Your application could not be saved. Please try again.', 'danger')
         return redirect(url_for('volunteer_dashboard'))
-    flash(f'Application sent for “{event.title}”. The organizer will review it.', 'success')
+    flash(f'Application sent for Ã¢â‚¬Å“{event.title}Ã¢â‚¬Â. The organizer will review it.', 'success')
     return redirect(url_for('volunteer_dashboard'))
 
 
@@ -2320,6 +2388,7 @@ def organizer_event_attendance(event_id):
         rows=rows,
         metrics=_attendance_metrics(event),
         audit_rows=_attendance_audit_rows(event.id),
+        geofence_configured=_event_geofence(event) is not None,
         is_admin=False,
     )
 
@@ -2374,6 +2443,7 @@ def admin_event_attendance(event_id):
         rows=rows,
         metrics=_attendance_metrics(event),
         audit_rows=_attendance_audit_rows(event.id),
+        geofence_configured=_event_geofence(event) is not None,
         is_admin=True,
     )
 
@@ -2831,6 +2901,14 @@ def invitation_response(token):
 def organizer_event_qr(event_id):
     event = _organizer_event_or_403(event_id)
     event = _lock_event(event.id)
+    if _event_geofence(event) is None:
+        abort(
+            409,
+            description=(
+                'Configure a valid event GPS location and attendance radius '
+                'before generating an attendance QR code.'
+            ),
+        )
     if event.status != 'Active':
         abort(409, description='Attendance QR codes are only available for active events.')
     public_base = app.config.get('PUBLIC_BASE_URL')
@@ -2872,81 +2950,201 @@ def organizer_event_qr(event_id):
 @app.route('/events/<int:event_id>/check-in/<token>', methods=['GET', 'POST'])
 @login_required
 def qr_checkin(event_id, token):
-    scanner_request = (
-        request.is_json
-        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-    )
     if not _user_has_role(current_user, 'Volunteer'):
+        if request.method == 'POST':
+            return jsonify(ok=False, message='Only volunteer accounts can use event attendance QR codes.'), 403
         abort(403, description='Only volunteer accounts can check in.')
-    event = db.get_or_404(Event, event_id)
+    event = db.session.get(Event, event_id)
+    if event is None:
+        if request.method == 'POST':
+            return jsonify(ok=False, message='This event QR code is invalid or expired.'), 404
+        abort(404)
     qr_record = EventQrToken.query.filter_by(
         event_id=event_id, token_hash=_token_digest(token)
     ).first()
     if not qr_record or qr_record.revoked_at or qr_record.expires_at <= _india_now_naive():
-        if scanner_request:
+        if request.method == 'POST':
             return jsonify(ok=False, message='This event QR code is invalid, expired, or revoked.'), 410
         abort(404)
     assignment = Assignment.query.filter_by(
         event_id=event_id, volunteer_id=current_user.id, confirmed=1
-    ).first()
+    ).with_for_update().first()
     if not assignment:
-        if scanner_request:
+        if request.method == 'POST':
             return jsonify(ok=False, message='A confirmed assignment for this event is required.'), 403
         abort(403, description='A confirmed assignment is required to check in.')
-    existing = Attendance.query.filter_by(assignment_id=assignment.id).first()
     if request.method == 'POST':
-        if existing:
-            if scanner_request:
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(
+                ok=False,
+                message='Current GPS coordinates are required to verify attendance.',
+            ), 400
+        latitude = _validated_coordinate(payload.get('latitude'), -90, 90)
+        longitude = _validated_coordinate(payload.get('longitude'), -180, 180)
+        if latitude is None or longitude is None:
+            return jsonify(
+                ok=False,
+                message='Valid current GPS coordinates are required to verify attendance.',
+            ), 400
+
+        geofence = _event_geofence(event)
+        if geofence is None:
+            return jsonify(
+                ok=False,
+                message='This event has no valid GPS location and attendance radius configured.',
+            ), 409
+        event_latitude, event_longitude, radius = geofence
+        distance = _haversine_distance_meters(
+            event_latitude, event_longitude, latitude, longitude
+        )
+        rounded_distance = round(distance, 1)
+        if distance > radius:
+            return jsonify(
+                ok=False,
+                message='You are outside the permitted attendance area.',
+                distance_meters=rounded_distance,
+                radius_meters=radius,
+            ), 403
+
+        requested_action = payload.get('action')
+        if requested_action not in (None, 'check_in', 'check_out'):
+            return jsonify(ok=False, message='The attendance action is invalid.'), 400
+        existing = Attendance.query.filter_by(
+            assignment_id=assignment.id
+        ).with_for_update().first()
+        has_qr_checkin = bool(
+            existing and (
+                existing.check_in_at
+                or AttendanceAudit.query.filter_by(
+                    assignment_id=assignment.id,
+                    action='event_qr',
+                ).first()
+            )
+        )
+        if requested_action is None:
+            if existing is None:
+                action = 'check_in'
+            elif has_qr_checkin and existing.check_out_at is None:
+                action = 'check_out'
+            else:
                 return jsonify(
                     ok=False,
                     message='Attendance has already been recorded for this event.',
+                    distance_meters=rounded_distance,
                 ), 409
-            flash('Attendance has already been recorded for this event.', 'info')
         else:
-            try:
+            action = requested_action
+
+        if action == 'check_in' and existing is not None:
+            return jsonify(
+                ok=False,
+                message='Check-in has already been recorded for this event.',
+                distance_meters=rounded_distance,
+            ), 409
+        if action == 'check_out':
+            if existing is None or not has_qr_checkin:
+                return jsonify(
+                    ok=False,
+                    message='A verified check-in is required before check-out.',
+                    distance_meters=rounded_distance,
+                ), 409
+            if existing.status != 'Present':
+                return jsonify(
+                    ok=False,
+                    message='Check-out requires a Present attendance status.',
+                    distance_meters=rounded_distance,
+                ), 409
+            if existing.check_out_at is not None:
+                return jsonify(
+                    ok=False,
+                    message='Check-out has already been recorded for this event.',
+                    distance_meters=rounded_distance,
+                ), 409
+
+        try:
+            if action == 'check_in':
                 record = _record_attendance(
                     assignment,
                     'Present',
                     current_user.id,
                     action='event_qr',
                 )
-                db.session.commit()
-            except IntegrityError:
-                db.session.rollback()
-                if scanner_request:
-                    return jsonify(
-                        ok=False,
-                        message='Attendance has already been recorded for this event.',
-                    ), 409
-                flash('Attendance has already been recorded for this event.', 'info')
-            except Exception:
-                db.session.rollback()
-                app.logger.exception(
-                    'Event QR attendance save failed event_id=%s volunteer_id=%s',
-                    event.id,
-                    current_user.id,
-                )
-                if scanner_request:
-                    return jsonify(
-                        ok=False,
-                        message='Attendance could not be saved. Please try again.',
-                    ), 500
-                flash('Attendance could not be saved. Please try again.', 'danger')
+                record.check_in_at = record.recorded_at
+                action_at = record.check_in_at
+                next_action = 'check_out'
+                message = 'Attendance accepted. Check-in recorded.'
             else:
-                if scanner_request:
-                    return jsonify(
-                        ok=True,
-                        message='Attendance marked successfully.',
-                        recorded_at=_india_iso(record.recorded_at),
-                    )
-                flash('Attendance marked successfully.', 'success')
-        if scanner_request:
-            return jsonify(ok=True, message='Attendance has already been recorded.')
-        return redirect(url_for('volunteer_attendance'))
+                action_at = _utc_now_naive()
+                if existing.check_in_at is None:
+                    existing.check_in_at = existing.recorded_at
+                existing.check_out_at = action_at
+                db.session.add(AttendanceAudit(
+                    attendance_id=existing.id,
+                    assignment_id=assignment.id,
+                    event_id=event.id,
+                    volunteer_id=current_user.id,
+                    changed_by=current_user.id,
+                    action='event_qr_checkout',
+                    previous_status=existing.status,
+                    new_status=existing.status,
+                    created_at=action_at,
+                ))
+                record = existing
+                next_action = None
+                message = 'Attendance accepted. Check-out recorded.'
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return jsonify(
+                ok=False,
+                message='Attendance was already recorded by another request.',
+            ), 409
+        except Exception:
+            db.session.rollback()
+            app.logger.exception(
+                'Event QR attendance save failed event_id=%s volunteer_id=%s',
+                event.id,
+                current_user.id,
+            )
+            return jsonify(
+                ok=False,
+                message='Attendance could not be saved. Please try again.',
+            ), 500
+
+        return jsonify(
+            ok=True,
+            message=message,
+            action=action,
+            next_action=next_action,
+            distance_meters=rounded_distance,
+            radius_meters=radius,
+            recorded_at=_india_iso(action_at),
+        )
+
+    existing = Attendance.query.filter_by(
+        assignment_id=assignment.id
+    ).first()
+    has_qr_checkin = bool(
+        existing and (
+            existing.check_in_at
+            or AttendanceAudit.query.filter_by(
+                assignment_id=assignment.id,
+                action='event_qr',
+            ).first()
+        )
+    )
+    attendance_action = None
+    if existing is None:
+        attendance_action = 'check_in'
+    elif has_qr_checkin and existing.check_out_at is None:
+        attendance_action = 'check_out'
     return render_template(
         'volunteer/qr_checkin.html',
         event=event,
-        already_checked_in=existing is not None,
+        attendance_action=attendance_action,
+        already_checked_in=existing is not None and attendance_action is None,
+        geofence_configured=_event_geofence(event) is not None,
         expires_at=qr_record.expires_at,
     )
 
@@ -3275,6 +3473,9 @@ def organizer_create_event():
             title=form.title.data,
             description=form.description.data,
             location=form.location.data,
+            gps_latitude=form.gps_latitude.data,
+            gps_longitude=form.gps_longitude.data,
+            attendance_radius_m=int(form.attendance_radius_m.data),
             date=form.date.data,
             start_time=form.start_time.data,
             end_time=form.end_time.data,
@@ -3332,18 +3533,25 @@ def organizer_edit_event(event_id):
     form = EventForm(obj=event)
     current_tasks = EventTask.query.filter_by(event_id=event.id, is_active=True).order_by(EventTask.id).all()
     if request.method == 'GET':
+        form.attendance_radius_m.data = str(event.attendance_radius_m or 100)
         form.tasks.data = '\n'.join(
             f'{task.name} | {task.required_skill or ""} | {task.positions}'
             for task in current_tasks
         )
+    elif 'attendance_radius_m' not in request.form:
+        form.attendance_radius_m.data = str(event.attendance_radius_m or 100)
     if form.validate_on_submit():
         try:
             task_specs = _parse_event_tasks(form.tasks.data, form.volunteer_count.data)
         except ValueError as exc:
             form.tasks.errors.append(str(exc))
             return render_template('organizer/create_event.html', form=form, event=event)
-        for field in ('title', 'description', 'location', 'date', 'start_time', 'end_time', 'required_skills', 'volunteer_count'):
+        for field in (
+            'title', 'description', 'location', 'gps_latitude', 'gps_longitude',
+            'date', 'start_time', 'end_time', 'required_skills', 'volunteer_count',
+        ):
             setattr(event, field, getattr(form, field).data)
+        event.attendance_radius_m = int(form.attendance_radius_m.data)
         for task in current_tasks:
             task.is_active = False
         db.session.add_all([

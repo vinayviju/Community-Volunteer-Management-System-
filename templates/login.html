@@ -1,5 +1,5 @@
-{% extends "base.html" %}
-{% block title %}Sign in · CVMS{% endblock %}
+﻿{% extends "base.html" %}
+{% block title %}Sign in Â· CVMS{% endblock %}
 {% block content %}
 <section class="login-intro"><span class="eyebrow">WELCOME BACK TO YOUR COMMUNITY</span><h1>Good to see you again.</h1><p>Choose your account type to sign in to the right workspace.</p></section>
 <div class="row g-4 login-choices">
@@ -7,11 +7,12 @@
 <form method="POST" action="{{ url_for('login') }}" class="login-form">{{ volunteer_form.hidden_tag() }}<input type="hidden" name="account_type" value="Volunteer"><input type="hidden" name="next" value="{{ request.form.get('next', request.args.get('next', '')) }}">
 <div class="mb-3">{{ volunteer_form.email.label(class_='form-label', for_='volunteer-email') }}{{ volunteer_form.email(class_='form-control',id='volunteer-email',placeholder='you@example.com',autocomplete='username') }}{% for error in volunteer_form.email.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
 <div class="mb-3">{{ volunteer_form.password.label(class_='form-label', for_='volunteer-password') }}{{ volunteer_form.password(class_='form-control',id='volunteer-password',placeholder='Your password',autocomplete='current-password') }}{% for error in volunteer_form.password.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
-<button class="btn btn-primary w-100" type="submit"><i class="bi bi-box-arrow-in-right me-2"></i>Sign in as volunteer</button></form><p class="login-register">New to volunteering? <a href="{{ url_for('register') }}">Create an account</a></p></section></div>
+<button class="btn btn-primary w-100" type="submit"><i class="bi bi-box-arrow-in-right me-2"></i>Sign in as volunteer</button></form><p class="login-register">New to volunteering? <a href="{{ url_for('register_volunteer') }}">Create an account</a></p></section></div>
 <div class="col-lg-6"><section class="login-panel organizer-login"><div class="login-panel-head"><span class="login-role-icon"><i class="bi bi-calendar2-heart"></i></span><div><span class="eyebrow">I ORGANIZE EVENTS</span><h2>Organizer sign in</h2></div></div><p class="login-description">Create community events, review applications, and coordinate volunteers.</p>
 <form method="POST" action="{{ url_for('login') }}" class="login-form">{{ organizer_form.hidden_tag() }}<input type="hidden" name="account_type" value="Organizer"><input type="hidden" name="next" value="{{ request.form.get('next', request.args.get('next', '')) }}">
 <div class="mb-3">{{ organizer_form.email.label(class_='form-label', for_='organizer-email') }}{{ organizer_form.email(class_='form-control',id='organizer-email',placeholder='you@organization.org',autocomplete='username') }}{% for error in organizer_form.email.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
 <div class="mb-3">{{ organizer_form.password.label(class_='form-label', for_='organizer-password') }}{{ organizer_form.password(class_='form-control',id='organizer-password',placeholder='Your password',autocomplete='current-password') }}{% for error in organizer_form.password.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
-<button class="btn btn-teal w-100" type="submit"><i class="bi bi-box-arrow-in-right me-2"></i>Sign in as organizer</button></form><p class="login-register">New organizer? <a href="{{ url_for('register') }}">Create an account</a></p></section></div>
+<button class="btn btn-teal w-100" type="submit"><i class="bi bi-box-arrow-in-right me-2"></i>Sign in as organizer</button></form><p class="login-register">New organizer? <a href="{{ url_for('register_organizer') }}">Create an account</a></p></section></div>
 </div><p class="login-admin-link">Administrator? <a href="{{ url_for('admin_login') }}">Sign in to the admin workspace</a>.</p>
 {% endblock %}
+

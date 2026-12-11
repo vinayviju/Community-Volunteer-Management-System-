@@ -1,23 +1,111 @@
 {% extends "dashboard_base.html" %}
-{% block title %}Event check-in{% endblock %}
-{% block page_title %}Event check-in{% endblock %}
+{% block title %}Event attendance{% endblock %}
+{% block page_title %}Event attendance{% endblock %}
 {% block sidebar %}{% include 'sidebar_volunteer.html' %}{% endblock %}
 {% block mobile_sidebar %}{% include 'sidebar_volunteer.html' %}{% endblock %}
 {% block content %}
 <section class="card p-3 p-md-4">
-    <span class="eyebrow">SECURE EVENT CHECK-IN</span>
+    <span class="eyebrow">SECURE EVENT ATTENDANCE</span>
     <h2 class="h3 fw-bold mt-2">{{ event.title }}</h2>
     <p>{{ event.date.strftime('%d %B %Y') }} · {{ event.location or 'Location to be announced' }}</p>
-    {% if already_checked_in %}
-    <div class="alert alert-info" role="status">Attendance has already been marked for this event.</div>
-    {% else %}
-    <p class="text-secondary">Your confirmed assignment and the event's secure QR token have been verified.</p>
+    {% if not geofence_configured %}
+    <div class="alert alert-warning" role="status">This event's GPS attendance location is not configured. Contact the organizer.</div>
+    {% elif already_checked_in %}
+    <div class="alert alert-info" role="status">Attendance is already complete or was recorded outside event QR check-in.</div>
+    {% elif attendance_action %}
+    <p class="text-secondary">Your confirmed assignment and the event's secure QR token have been verified. Your current GPS location is checked only when you continue, and is verified by the server. Use HTTPS; GPS can be inaccurate or spoofed.</p>
     <p class="small text-secondary">Event QR expires {{ expires_at.strftime('%d %b %Y at %I:%M %p') }} Asia/Kolkata.</p>
-    <form method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn btn-primary btn-lg" type="submit">Mark my attendance</button>
-    </form>
+    <div class="alert alert-info" role="status" aria-live="polite" data-attendance-message>
+        Location permission is required for {{ attendance_action.replace('_', '-') }}. GPS is not stored.
+    </div>
+    <input type="hidden" data-csrf-token value="{{ csrf_token() }}">
+    <button class="btn btn-primary btn-lg"
+            type="button"
+            data-attendance-submit
+            data-attendance-url="{{ request.path }}"
+            data-attendance-action="{{ attendance_action }}">
+        Verify location and {{ attendance_action.replace('_', '-') }}
+    </button>
+    {% else %}
+    <div class="alert alert-info" role="status">Attendance has already been recorded for this event.</div>
     {% endif %}
     <a class="btn btn-outline-secondary align-self-start mt-3" href="{{ url_for('volunteer_attendance') }}">My Attendance History</a>
 </section>
+{% if attendance_action and geofence_configured %}
+<script>
+(() => {
+    const button = document.querySelector('[data-attendance-submit]');
+    const message = document.querySelector('[data-attendance-message]');
+    const csrf = document.querySelector('[data-csrf-token]').value;
+    const show = (text, kind) => {
+        message.textContent = text;
+        message.className = `alert alert-${kind}`;
+    };
+
+    button.addEventListener('click', () => {
+        if (!navigator.geolocation) {
+            show('GPS location unavailable in this browser.', 'warning');
+            return;
+        }
+
+        button.disabled = true;
+        show('Location permission required. Getting current location…', 'info');
+        navigator.geolocation.getCurrentPosition(
+            async position => {
+                show('Getting current location… Verifying it with the event location.', 'info');
+                try {
+                    const response = await fetch(button.dataset.attendanceUrl, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': csrf,
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        body: JSON.stringify({
+                            latitude: position.coords.latitude,
+                            longitude: position.coords.longitude,
+                            action: button.dataset.attendanceAction,
+                        }),
+                    });
+                    const result = await response.json();
+                    const distance = Number.isFinite(result.distance_meters)
+                        ? ` Distance: ${result.distance_meters} m.`
+                        : '';
+                    if (!response.ok || !result.ok) {
+                        show(
+                            `${result.message || 'Location verification failed.'}${distance}`,
+                            'warning',
+                        );
+                        button.disabled = false;
+                        return;
+                    }
+
+                    show(`${result.message}${distance}`, 'success');
+                    if (result.next_action) {
+                        button.dataset.attendanceAction = result.next_action;
+                        button.textContent = 'Verify location and check out';
+                    } else {
+                        button.textContent = 'Attendance complete';
+                    }
+                } catch {
+                    show('Location verification failed. Please retry.', 'danger');
+                    button.disabled = false;
+                }
+            },
+            error => {
+                show(
+                    error.code === 1
+                        ? 'Location permission required. Allow location access and try again.'
+                        : 'GPS location unavailable. Check your device location and retry.',
+                    'warning',
+                );
+                button.disabled = false;
+            },
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+        );
+    });
+})();
+</script>
+{% endif %}
 {% endblock %}

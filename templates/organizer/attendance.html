@@ -32,14 +32,20 @@
     <div class="col-12 col-xl"><div class="stat-card bg-warning"><div class="stat-value">{{ metrics.attendance_percentage }}%</div><div class="stat-label">Attendance percentage</div></div></div>
 </div>
 <div class="match-method-note mb-3">
-    <i class="bi bi-info-circle me-2"></i>Only confirmed assignments can be checked in. Event QR tokens expire and are revoked when a new event code is generated. Manual changes and QR check-ins are recorded in the audit history.
+    <i class="bi bi-info-circle me-2"></i>Only confirmed assignments can be checked in. Event QR tokens expire and are revoked when a new event code is generated. Each event QR check-in and check-out is GPS-verified and recorded in the audit history. GPS coordinates are not retained.
 </div>
+{% if not is_admin and not geofence_configured %}
+<div class="alert alert-warning" role="status">
+    Configure a valid event GPS location and attendance radius before generating the event attendance QR code.
+    <a class="alert-link ms-1" href="{{ url_for('organizer_edit_event', event_id=event.id) }}">Edit event location</a>
+</div>
+{% endif %}
 <section class="card p-3 p-md-4 mb-4">
     <h3 class="h5 fw-bold">My Assigned Events · Attendance</h3>
     {% if rows %}
     <div class="table-responsive">
         <table class="table align-middle">
-            <thead><tr><th>Volunteer</th><th>Role</th><th>Attendance</th><th>Check-in timestamp (Asia/Kolkata)</th><th>Attendance Management</th></tr></thead>
+            <thead><tr><th>Volunteer</th><th>Role</th><th>Attendance</th><th>Check-in timestamp (Asia/Kolkata)</th><th>Check-out timestamp (Asia/Kolkata)</th><th>Attendance Management</th></tr></thead>
             <tbody>
             {% for assignment,user,record in rows %}
                 <tr>
@@ -49,7 +55,8 @@
                         {% if record %}<span class="badge {% if record.status == 'Present' %}bg-success{% else %}bg-danger{% endif %}">{{ record.status }}</span>
                         {% else %}<span class="text-secondary small">Not recorded</span>{% endif %}
                     </td>
-                    <td>{{ record.recorded_at|india_datetime if record else '—' }}</td>
+                    <td>{{ (record.check_in_at or record.recorded_at)|india_datetime if record else '—' }}</td>
+                    <td>{{ record.check_out_at|india_datetime if record and record.check_out_at else '—' }}</td>
                     <td>
                         {% if assignment.confirmed == 1 %}
                         <div class="d-flex flex-wrap gap-2">

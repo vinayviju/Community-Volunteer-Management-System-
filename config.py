@@ -20,6 +20,7 @@ class Config:
     SMTP_SENDER = os.environ.get('SMTP_SENDER')
     SMTP_USE_TLS = os.environ.get('SMTP_USE_TLS', 'true').lower() == 'true'
     PUBLIC_BASE_URL = (os.environ.get('PUBLIC_BASE_URL') or '').strip() or None
+    ALLOW_LOCAL_INVITATION_URLS = os.environ.get('ALLOW_LOCAL_INVITATION_URLS', 'false').lower() == 'true'
     MATCH_WEIGHTS = {
         'skill': 0.40,
         'experience': 0.25,

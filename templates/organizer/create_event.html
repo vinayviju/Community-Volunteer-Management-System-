@@ -7,13 +7,96 @@
 <div class="mb-3"><label for="title" class="form-label">Event title *</label>{{ form.title(class_='form-control form-control-lg', id='title', placeholder='e.g. Neighborhood food drive', required=true) }}{% for error in form.title.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
 <div class="mb-3"><label for="description" class="form-label">Description *</label>{{ form.description(class_='form-control', id='description', rows='4', placeholder='What will volunteers do? Who will benefit?', required=true) }}{% for error in form.description.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
 <div class="row g-3 mb-3"><div class="col-md-7"><label for="location" class="form-label">Location *</label>{{ form.location(class_='form-control', id='location', placeholder='Venue or meeting point', required=true) }}{% for error in form.location.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div><div class="col-md-5"><label for="volunteer_count" class="form-label">Volunteers needed</label>{{ form.volunteer_count(class_='form-control', id='volunteer_count', min='1', placeholder='e.g. 12') }}{% for error in form.volunteer_count.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div></div>
+<div class="mb-2"><label class="form-label">GPS location for QR attendance</label><p class="form-text">Set coordinates for the event venue. Volunteers must be within the selected radius to check in or out. Leave both blank to configure this later; QR attendance requires a GPS location.</p></div>
+<div class="row g-3 mb-2"><div class="col-md-6"><label for="gps_latitude" class="form-label">Latitude</label>{{ form.gps_latitude(class_='form-control', id='gps_latitude', type='number', step='any', min='-90', max='90', placeholder='e.g. 12.9716') }}{% for error in form.gps_latitude.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div><div class="col-md-6"><label for="gps_longitude" class="form-label">Longitude</label>{{ form.gps_longitude(class_='form-control', id='gps_longitude', type='number', step='any', min='-180', max='180', placeholder='e.g. 77.5946') }}{% for error in form.gps_longitude.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div></div>
+<div class="row g-3 align-items-end mb-4"><div class="col-md-6"><label for="attendance_radius_m" class="form-label">Attendance radius</label>{{ form.attendance_radius_m(class_='form-select', id='attendance_radius_m') }}{% for error in form.attendance_radius_m.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div><div class="col-md-6"><button type="button" class="btn btn-outline-primary" id="use-device-location"><i class="bi bi-crosshair me-1"></i>Use this device's location</button><div class="form-text" id="gps-location-message" role="status" aria-live="polite">Use only while at the event venue.</div></div></div>
 <div class="row g-3 mb-3"><div class="col-md-6"><label for="date" class="form-label">Event date and time *</label>{{ form.date(class_='form-control', id='date', type='datetime-local', required=true) }}{% for error in form.date.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div><div class="col-md-6"><label for="start_time" class="form-label">Volunteer arrival *</label>{{ form.start_time(class_='form-control', id='start_time', type='datetime-local', required=true) }}{% for error in form.start_time.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div></div>
 <div class="mb-3"><label for="end_time" class="form-label">Event end *</label>{{ form.end_time(class_='form-control', id='end_time', type='datetime-local', required=true) }}{% for error in form.end_time.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
 <div class="mb-4"><label for="required_skills" class="form-label">Helpful skills</label>{{ form.required_skills(class_='form-control', id='required_skills', rows='2', placeholder='First aid, translation, setup (separate with commas)') }}<div class="form-text">Optional. Separate each skill with a comma.</div></div>
 <div class="mb-4"><label for="tasks" class="form-label">Volunteer tasks</label>{{ form.tasks(class_='form-control', id='tasks', rows='3', placeholder='Setup | logistics | 3&#10;Welcome desk | communication | 2') }}<div class="form-text">One task per line: task name | required skill | positions. Blank creates general volunteer positions.</div>{% for error in form.tasks.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
 <div class="d-flex flex-wrap gap-2 pt-3 border-top"><button type="submit" class="btn btn-primary px-4"><i class="bi bi-plus-circle me-2"></i>{% if event %}Save changes{% else %}Create event{% endif %}</button><button type="reset" class="btn btn-light px-4"><i class="bi bi-arrow-counterclockwise me-2"></i>Reset</button><a href="{{ url_for('organizer_events') }}" class="btn btn-outline-secondary px-4">Cancel</a></div></form></section></div>
-<div class="col-xl-4"><section class="event-preview-card"><span class="eyebrow">LIVE PREVIEW</span><div class="preview-symbol"><i class="bi bi-people-fill"></i></div><span class="event-date" id="preview-date">Date to be announced</span><h3 id="preview-title">Your event title</h3><p id="preview-description">Your event description will appear here.</p><div class="preview-meta"><span><i class="bi bi-geo-alt me-2"></i><span id="preview-location">Event location</span><a id="preview-map-link" class="d-block" href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer" hidden>Find this location on a map</a></span><span><i class="bi bi-person-plus me-2"></i><span id="preview-count">Volunteer spots</span></span></div></section><aside class="event-checklist mt-3"><h3 class="h6 fw-bold mb-3">Before you publish</h3><p><i class="bi bi-check-circle-fill"></i> Confirm the venue and timing</p><p><i class="bi bi-check-circle-fill"></i> Set a realistic volunteer count</p><p class="mb-0"><i class="bi bi-check-circle-fill"></i> List helpful skills</p></aside></div></div>
+<div class="col-xl-4"><section class="event-preview-card"><span class="eyebrow">LIVE PREVIEW</span><div class="preview-symbol"><i class="bi bi-people-fill"></i></div><span class="event-date" id="preview-date">Date to be announced</span><h3 id="preview-title">Your event title</h3><p id="preview-description">Your event description will appear here.</p><div class="preview-meta"><span><i class="bi bi-geo-alt me-2"></i><span id="preview-location">Event location</span><a id="preview-map-link" class="d-block" href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer" hidden>Find this location on a map</a><small class="d-block mt-1" id="preview-gps">GPS location not set</small></span><span><i class="bi bi-person-plus me-2"></i><span id="preview-count">Volunteer spots</span></span></div></section><aside class="event-checklist mt-3"><h3 class="h6 fw-bold mb-3">Before you publish</h3><p><i class="bi bi-check-circle-fill"></i> Confirm the venue and timing</p><p><i class="bi bi-check-circle-fill"></i> Set a realistic volunteer count</p><p class="mb-0"><i class="bi bi-check-circle-fill"></i> List helpful skills</p></aside></div></div>
 <script>
-(()=>{const fields={title:document.getElementById('title'),description:document.getElementById('description'),location:document.getElementById('location'),count:document.getElementById('volunteer_count'),date:document.getElementById('date')};const preview={title:document.getElementById('preview-title'),description:document.getElementById('preview-description'),location:document.getElementById('preview-location'),mapLink:document.getElementById('preview-map-link'),count:document.getElementById('preview-count'),date:document.getElementById('preview-date')};const update=()=>{const location=fields.location.value.trim();preview.title.textContent=fields.title.value.trim()||'Your event title';preview.description.textContent=fields.description.value.trim()||'Your event description will appear here.';preview.location.textContent=location||'Event location';preview.mapLink.hidden=!location;if(location){const mapUrl=new URL('https://www.openstreetmap.org/search');mapUrl.searchParams.set('query',location);preview.mapLink.href=mapUrl.toString()}preview.count.textContent=fields.count.value?`${fields.count.value} volunteers needed`:'Volunteer spots';preview.date.textContent=fields.date.value?new Date(fields.date.value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Date to be announced'};Object.values(fields).forEach(field=>field.addEventListener('input',update));document.querySelector('button[type="reset"]').addEventListener('click',()=>setTimeout(update));})();
+(() => {
+    const fields = {
+        title: document.getElementById('title'),
+        description: document.getElementById('description'),
+        location: document.getElementById('location'),
+        latitude: document.getElementById('gps_latitude'),
+        longitude: document.getElementById('gps_longitude'),
+        radius: document.getElementById('attendance_radius_m'),
+        count: document.getElementById('volunteer_count'),
+        date: document.getElementById('date'),
+    };
+    const preview = {
+        title: document.getElementById('preview-title'),
+        description: document.getElementById('preview-description'),
+        location: document.getElementById('preview-location'),
+        mapLink: document.getElementById('preview-map-link'),
+        gps: document.getElementById('preview-gps'),
+        count: document.getElementById('preview-count'),
+        date: document.getElementById('preview-date'),
+    };
+    const status = document.getElementById('gps-location-message');
+
+    const update = () => {
+        const location = fields.location.value.trim();
+        preview.title.textContent = fields.title.value.trim() || 'Your event title';
+        preview.description.textContent = fields.description.value.trim()
+            || 'Your event description will appear here.';
+        preview.location.textContent = location || 'Event location';
+        preview.mapLink.hidden = !location;
+        if (location) {
+            const mapUrl = new URL('https://www.openstreetmap.org/search');
+            mapUrl.searchParams.set('query', location);
+            preview.mapLink.href = mapUrl.toString();
+        }
+        preview.count.textContent = fields.count.value
+            ? `${fields.count.value} volunteers needed`
+            : 'Volunteer spots';
+        preview.date.textContent = fields.date.value
+            ? new Date(fields.date.value).toLocaleString(
+                undefined,
+                { dateStyle: 'medium', timeStyle: 'short' },
+            )
+            : 'Date to be announced';
+        const coordinates = fields.latitude.value && fields.longitude.value
+            ? `${fields.latitude.value}, ${fields.longitude.value}`
+            : 'GPS location not set';
+        preview.gps.textContent = `${coordinates} · ${fields.radius.value} m radius`;
+    };
+
+    Object.values(fields).forEach(field => {
+        field.addEventListener('input', update);
+        field.addEventListener('change', update);
+    });
+    document.querySelector('button[type="reset"]').addEventListener(
+        'click',
+        () => setTimeout(update),
+    );
+    document.getElementById('use-device-location').addEventListener('click', () => {
+        if (!navigator.geolocation) {
+            status.textContent = 'GPS location is unavailable in this browser.';
+            return;
+        }
+        status.textContent = 'Getting current location…';
+        navigator.geolocation.getCurrentPosition(
+            position => {
+                fields.latitude.value = position.coords.latitude;
+                fields.longitude.value = position.coords.longitude;
+                fields.latitude.dispatchEvent(new Event('input', { bubbles: true }));
+                fields.longitude.dispatchEvent(new Event('input', { bubbles: true }));
+                status.textContent = 'Venue coordinates filled. Confirm they match the event location.';
+            },
+            error => {
+                status.textContent = error.code === 1
+                    ? 'Location permission required. Allow location access and retry.'
+                    : 'GPS location unavailable. Enter the venue coordinates manually.';
+            },
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+        );
+    });
+    update();
+})();
 </script>
 {% endblock %}

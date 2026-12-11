@@ -35,6 +35,9 @@ def _event(organizer, capacity=2):
         date=start,
         start_time=start,
         end_time=start + timedelta(hours=3),
+        gps_latitude=0,
+        gps_longitude=0,
+        attendance_radius_m=200,
         required_skills='gardening, first aid',
         volunteer_count=capacity,
         status='Active',
@@ -1502,19 +1505,21 @@ def test_qr_checkin_requires_confirmed_assignment_and_prevents_duplicates(app, o
         assert EventQrToken.query.filter_by(event_id=event.id, token_hash=_token_digest('event-secret')).one()
         qr_page = volunteer_client.get(path)
         assert qr_page.status_code == 200, qr_page.data.decode()
-        assert b'Mark my attendance' in qr_page.data
+        assert b'Verify location and check-in' in qr_page.data
         assert volunteer_client.get(f'/events/{event.id}/check-in/not-the-token').status_code == 404
         first = volunteer_client.post(
             path,
+            json={'latitude': 0, 'longitude': 0},
             headers={'X-Requested-With': 'XMLHttpRequest'},
         )
         second = volunteer_client.post(
             path,
+            json={'latitude': 0, 'longitude': 0, 'action': 'check_in'},
             headers={'X-Requested-With': 'XMLHttpRequest'},
         )
         assert first.status_code == 200
         assert first.json['ok'] is True
-        assert first.json['message'] == 'Attendance marked successfully.'
+        assert first.json['message'] == 'Attendance accepted. Check-in recorded.'
         assert second.status_code == 409
         assert second.json['ok'] is False
         assert db.session.query(AttendanceAudit).filter_by(

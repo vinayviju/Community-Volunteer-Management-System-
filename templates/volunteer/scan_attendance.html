@@ -10,7 +10,7 @@
          data-csrf="{{ csrf_token() }}">
     <span class="eyebrow">VOLUNTEER CHECK-IN</span>
     <h2 class="h4 fw-bold mt-2">Scan the event QR code</h2>
-    <p class="text-secondary">Use your phone's rear camera and scan the event QR displayed by the organization. You must be signed in and have a confirmed assignment.</p>
+    <p class="text-secondary">Use your phone's rear camera and scan the event QR displayed by the organization. You must be signed in, have a confirmed assignment, and allow location access when prompted.</p>
     <div class="qr-scanner-controls">
         <label class="form-label" for="camera-select">Camera</label>
         <select id="camera-select" class="form-select" data-camera-select aria-label="Select camera">
@@ -21,7 +21,7 @@
         </button>
     </div>
     <div class="qr-video-frame mt-3"><video data-camera-video autoplay muted playsinline aria-label="QR scanner camera"></video></div>
-    <p class="small text-secondary mt-2 mb-0">Camera access requires HTTPS (or localhost during development). If denied, allow camera access in your browser and retry.</p>
+    <p class="small text-secondary mt-2 mb-0">Camera and GPS access require HTTPS (or localhost during development). Your current location is requested only for each attendance attempt, checked on the server, and not stored. GPS may be inaccurate or spoofed.</p>
     <div class="my-3" role="status" aria-live="polite" data-scan-message>Opening the camera…</div>
     <div class="mt-2">
         <label class="form-label fw-semibold" for="event-qr-upload">Or choose a QR image</label>

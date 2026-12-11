@@ -39,6 +39,9 @@ def _event(organizer, title='QR Attendance Event'):
         volunteer_count=2,
         status='Active',
         organizer_id=organizer.id,
+        gps_latitude=0,
+        gps_longitude=0,
+        attendance_radius_m=200,
     )
     db.session.add(event)
     db.session.commit()
@@ -112,14 +115,25 @@ def test_event_qr_scan_records_assigned_volunteer_and_rejects_invalid_expired_an
         assert Attendance.query.count() == 0
 
         _login(volunteer_client, volunteer_user)
-        first = volunteer_client.post(path, headers=headers)
-        duplicate = volunteer_client.post(path, headers=headers)
+        first = volunteer_client.post(
+            path,
+            json={'latitude': 0, 'longitude': 0},
+            headers=headers,
+        )
+        duplicate = volunteer_client.post(
+            path,
+            json={'latitude': 0, 'longitude': 0, 'action': 'check_in'},
+            headers=headers,
+        )
         record = Attendance.query.filter_by(assignment_id=assignment.id).one()
         assert first.status_code == 200
         assert first.json['ok'] is True
-        assert first.json['message'] == 'Attendance marked successfully.'
+        assert first.json['action'] == 'check_in'
+        assert first.json['message'] == 'Attendance accepted. Check-in recorded.'
         assert duplicate.status_code == 409
         assert record.status == 'Present'
+        assert record.check_in_at is not None
+        assert record.check_out_at is None
         assert record.recorded_by == volunteer_user.id
         assert abs((record.recorded_at - _utc_now_naive()).total_seconds()) < 5
         assert db.session.query(AttendanceAudit).filter_by(
@@ -563,7 +577,12 @@ def test_event_qr_scan_honors_csrf_header_from_scanner_page(
         assert rejected.status_code == 400
 
         scanner_header['X-CSRFToken'] = csrf_match.group(1).decode('ascii')
-        accepted = volunteer_client.post(checkin_path, headers=scanner_header)
+        accepted = volunteer_client.post(
+            checkin_path,
+            json={'latitude': 0, 'longitude': 0},
+            headers=scanner_header,
+        )
         assert accepted.status_code == 200
         assert accepted.json['ok'] is True
+        assert accepted.json['action'] == 'check_in'
         assert Attendance.query.filter_by(assignment_id=assignment.id).one().status == 'Present'

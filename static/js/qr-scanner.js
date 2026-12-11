@@ -15,6 +15,7 @@
     let scanning = false;
     let processing = false;
     let lastFrameAt = 0;
+    const eventActions = new Map();
 
     if (typeof window.BarcodeDetector === 'function') {
         try {
@@ -81,6 +82,28 @@
         return code ? code.data : null;
     };
 
+    const getCurrentCoordinates = () => new Promise((resolve, reject) => {
+        if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+            reject(new Error('GPS location unavailable in this browser.'));
+            return;
+        }
+        showMessage('Location permission required to verify attendance. Getting current location…', 'info');
+        navigator.geolocation.getCurrentPosition(
+            position => resolve({
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+            }),
+            error => {
+                if (error.code === 1) {
+                    reject(new Error('Location permission required. Allow location access and scan again.'));
+                } else {
+                    reject(new Error('GPS location unavailable. Check your device location and retry.'));
+                }
+            },
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+        );
+    });
+
     const submitEventCode = async rawValue => {
         let target;
         try {
@@ -94,19 +117,36 @@
         if (!/^\/events\/\d+\/check-in\/[A-Za-z0-9._-]+$/.test(target.pathname)) {
             throw new Error('This QR code is not an event attendance code.');
         }
-        const response = await fetch(target.pathname, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-                'X-CSRFToken': root.dataset.csrf,
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        });
-        const result = await response.json();
-        if (!response.ok || !result.ok) {
-            throw new Error(result.message || 'Attendance could not be recorded.');
+        const coordinates = await getCurrentCoordinates();
+        const payload = { ...coordinates };
+        if (eventActions.has(target.pathname)) {
+            payload.action = eventActions.get(target.pathname);
         }
-        return result.message;
+        let response;
+        let result;
+        try {
+            response = await fetch(target.pathname, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': root.dataset.csrf,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify(payload),
+            });
+            result = await response.json();
+        } catch {
+            throw new Error('Location verification failed. Please retry.');
+        }
+        const distance = Number.isFinite(result.distance_meters)
+            ? ` Distance: ${result.distance_meters} m.`
+            : '';
+        if (!response.ok || !result.ok) {
+            throw new Error(`${result.message || 'Location verification failed.'}${distance}`);
+        }
+        eventActions.set(target.pathname, result.next_action || 'check_in');
+        return `${result.message}${distance}`;
     };
 
     const submitVolunteerCode = async rawValue => {
@@ -140,6 +180,7 @@
                 ? await submitVolunteerCode(rawValue)
                 : await submitEventCode(rawValue);
             showMessage(result, 'success');
+            processing = false;
         } catch (error) {
             showMessage(error.message || 'The QR code could not be verified.', 'danger');
             processing = false;
