@@ -21,3 +21,4 @@ instance/
 *.before-local-email
 volunteer_management_backup.sql
 reset_admin_password.py
+*.log
